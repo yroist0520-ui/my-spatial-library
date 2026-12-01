@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { AppShell } from './AppShell'
 
 describe('AppShell', () => {
-  it('renders the four real navigation entries', () => {
+  it('renders the two real navigation entries', () => {
     render(
       <MemoryRouter
         initialEntries={['/']}
@@ -14,9 +14,7 @@ describe('AppShell', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getAllByText('首页').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('照片').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('书架').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('DIY').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('浏览').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('收藏').length).toBeGreaterThan(0)
   })
 })

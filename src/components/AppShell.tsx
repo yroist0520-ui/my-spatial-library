@@ -1,4 +1,4 @@
-import { Boxes, House, Library, PenTool, type LucideIcon } from 'lucide-react'
+import { Image, LayoutGrid, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { CloudSyncBadge } from './CloudSyncBadge'
@@ -20,10 +20,8 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { to: '/', label: '首页', caption: 'HOME', icon: House, end: true },
-  { to: '/library', label: '照片', caption: '2D LIBRARY', icon: Library },
-  { to: '/room', label: '书架', caption: '3D ROOM', icon: Boxes },
-  { to: '/studio', label: 'DIY', caption: 'STUDIO', icon: PenTool },
+  { to: '/', label: '浏览', caption: 'BROWSE', icon: Image, end: true },
+  { to: '/library', label: '收藏', caption: 'LIBRARY', icon: LayoutGrid },
 ]
 
 function desktopLinkClass(isActive: boolean): string {
@@ -83,12 +81,12 @@ export function AppShell() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-5 md:px-8">
-            <div>
-              <p className="note-label">PERSONAL SPATIAL LIBRARY</p>
-              <h1 className="mt-1 font-display text-2xl tracking-tight">MY SPATIAL LIBRARY</h1>
+          <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 md:px-8 md:py-5">
+            <div className="min-w-0">
+              <p className="note-label hidden sm:block">PERSONAL SPATIAL LIBRARY</p>
+              <h1 className="mt-1 truncate font-display text-lg tracking-tight sm:text-2xl">MY SPATIAL LIBRARY</h1>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2">
               <div className="hidden items-center gap-2 text-xs text-ink-muted sm:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
                 {hydrated ? '本地缓存就绪' : '正在载入'}

@@ -1,5 +1,4 @@
-import { createAsset, createBook, createPlacement } from '../domain/factories'
-import type { Book, Category } from '../domain/types'
+import { createAsset, createBook } from '../domain/factories'
 import { assetStore } from '../storage/indexedDb'
 import { useLibraryStore } from '../store/libraryStore'
 
@@ -70,12 +69,12 @@ const demoPhotos: DemoPhoto[] = [
   },
 ]
 
-const demoCategories: Array<Pick<Category, 'name' | 'description' | 'color'>> = [
+const demoCategories = [
   { name: '自然风光', description: '山川湖海与四季', color: '#6f8f7a' },
   { name: '城市漫游', description: '街头巷尾的记忆', color: '#8a7aa8' },
 ]
 
-/** 生成一张正方形缩略图，用于 2D 网格与 3D 书封面 */
+/** 生成一张正方形缩略图，用于 2D 网格与详情预览 */
 async function makeThumbnail(blob: Blob): Promise<Blob> {
   if (typeof createImageBitmap !== 'function') {
     return blob
@@ -154,13 +153,6 @@ export async function seedDemoData(): Promise<void> {
     }
 
     const categories = useLibraryStore.getState().categories
-    const room = useLibraryStore.getState().ensureDefaultRoom()
-    const shelf = useLibraryStore.getState().shelves.find((item) => item.roomId === room.id)
-    if (!shelf || shelf.levels.length === 0) {
-      return
-    }
-
-    const books: Book[] = []
 
     // 串行下载并逐张入库：避免并发请求被 CDN 限制，且每张成功后立即可见。
     // 单张失败只跳过该张，不中断整个收藏填充。
@@ -224,30 +216,10 @@ export async function seedDemoData(): Promise<void> {
           createdAt: now,
           updatedAt: now,
         })
-        books.push(book)
         useLibraryStore.getState().addBook(book)
       } catch {
         continue
       }
-    }
-
-    for (const [index, book] of books.entries()) {
-      const level = shelf.levels[index % shelf.levels.length]
-      useLibraryStore.getState().addPlacement(
-        createPlacement({
-          id: `demo-placement-${index + 1}`,
-          bookId: book.id,
-          roomId: room.id,
-          shelfId: shelf.id,
-          levelId: level.id,
-          order: Math.floor(index / shelf.levels.length),
-          position: { x: 0, y: 0, z: 0 },
-        }),
-      )
-    }
-
-    for (const level of shelf.levels) {
-      useLibraryStore.getState().arrangeShelfLevel(shelf.id, level.id)
     }
   } catch (error) {
     console.error('示例照片填充失败', error)

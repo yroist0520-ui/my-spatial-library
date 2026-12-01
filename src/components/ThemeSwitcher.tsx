@@ -5,7 +5,7 @@ import { useLibraryStore } from '../store/libraryStore'
 
 const editableColors: Array<{ key: keyof ThemeColors; label: string }> = [
   { key: 'canvas', label: '背景' },
-  { key: 'shelf', label: '书架' },
+  { key: 'frame', label: '画框' },
   { key: 'accent', label: '强调色' },
   { key: 'ink', label: '文字' },
 ]

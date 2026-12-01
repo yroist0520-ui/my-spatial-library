@@ -1,6 +1,6 @@
-import { Boxes, FolderPlus, Plus, Search } from 'lucide-react'
+import { FolderPlus, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { CategoryEditor } from '../components/library/CategoryEditor'
 import { CollectionDetail } from '../components/library/CollectionDetail'
@@ -8,7 +8,6 @@ import { CollectibleCard } from '../components/library/CollectibleCard'
 import { PhotoEditor } from '../components/library/PhotoEditor'
 import { primaryButtonClass, secondaryButtonClass } from '../components/uiClasses'
 import { bookDescription, bookName, migratePhotoBook } from '../domain/photoMigration'
-import { createPlacement } from '../domain/factories'
 import type { Book, Category } from '../domain/types'
 import { deleteAssetFile } from '../storage/assets'
 import { savePhotoFile } from '../storage/photos'
@@ -19,8 +18,6 @@ type SortBy = 'uploaded' | 'name' | 'manual'
 export function LibraryPage() {
   const books = useLibraryStore((state) => state.books)
   const categories = useLibraryStore((state) => state.categories)
-  const shelves = useLibraryStore((state) => state.shelves)
-  const placements = useLibraryStore((state) => state.placements)
   const addBook = useLibraryStore((state) => state.addBook)
   const updateBook = useLibraryStore((state) => state.updateBook)
   const removeBook = useLibraryStore((state) => state.removeBook)
@@ -30,9 +27,6 @@ export function LibraryPage() {
   const updateCategory = useLibraryStore((state) => state.updateCategory)
   const removeCategory = useLibraryStore((state) => state.removeCategory)
   const migratePhotoBooks = useLibraryStore((state) => state.migratePhotoBooks)
-  const addPlacement = useLibraryStore((state) => state.addPlacement)
-  const removePlacement = useLibraryStore((state) => state.removePlacement)
-  const arrangeShelfLevel = useLibraryStore((state) => state.arrangeShelfLevel)
   const bookOrder = useLibraryStore((state) => state.bookOrder)
   const reorderBooks = useLibraryStore((state) => state.reorderBooks)
 
@@ -45,19 +39,22 @@ export function LibraryPage() {
   const [uploading, setUploading] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [photoEditorOpen, setPhotoEditorOpen] = useState(false)
-  const [detailBook, setDetailBook] = useState<Book | null>(null)
+  const [detailIndex, setDetailIndex] = useState<number | null>(null)
   const [detailOrigin, setDetailOrigin] = useState<HTMLElement | null>(null)
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [categoryEditorOpen, setCategoryEditorOpen] = useState(false)
   const uploadRef = useRef<HTMLInputElement>(null)
+  const location = useLocation()
 
   function openDetail(book: Book, coverElement: HTMLElement): void {
+    const found = filteredBooks.findIndex((item) => item.id === book.id)
+    if (found < 0) return
     setDetailOrigin(coverElement)
-    setDetailBook(book)
+    setDetailIndex(found)
   }
 
   function editFromDetail(book: Book): void {
-    setDetailBook(null)
+    setDetailIndex(null)
     setEditingBook(book)
     setPhotoEditorOpen(true)
   }
@@ -93,6 +90,16 @@ export function LibraryPage() {
   )
 
   const displayBooks = useMemo(() => books.map(migratePhotoBook), [books])
+
+  useEffect(() => {
+    const editId = (location.state as { editBookId?: string } | null)?.editBookId
+    if (!editId) return
+    const target = displayBooks.find((book) => book.id === editId)
+    if (target) {
+      setEditingBook(target)
+      setPhotoEditorOpen(true)
+    }
+  }, [location.state, displayBooks])
 
   const filteredBooks = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -197,31 +204,6 @@ export function LibraryPage() {
     setCategoryEditorOpen(false)
   }
 
-  /** 从 2D 直接把照片摆放到 3D 书架隔层（自动确保房间与书架存在） */
-  function handlePlaceBook(bookId: string, shelfId: string, levelId: string): void {
-    const shelf = shelves.find((item) => item.id === shelfId)
-    if (!shelf) {
-      return
-    }
-    const room = useLibraryStore.getState().ensureDefaultRoom()
-    const placement = createPlacement({
-      bookId,
-      roomId: shelf.roomId || room.id,
-      shelfId,
-      levelId,
-    })
-    addPlacement(placement)
-    arrangeShelfLevel(shelfId, levelId)
-  }
-
-  /** 从 2D 把照片从书架取下 */
-  function handleUnplaceBook(bookId: string): void {
-    const placement = placements.find((item) => item.bookId === bookId)
-    if (placement) {
-      removePlacement(placement.id)
-    }
-  }
-
   function handleDeleteCategory(id: string): void {
     removeCategory(id)
     if (categoryFilter === id) {
@@ -253,13 +235,6 @@ export function LibraryPage() {
           >
             <FolderPlus size={16} strokeWidth={1.6} />
           </button>
-          <Link
-            to="/room"
-            className="flex h-10 items-center gap-2 rounded-xl border border-line px-3 text-xs text-ink-muted transition-colors hover:border-accent hover:text-ink"
-          >
-            <Boxes size={16} strokeWidth={1.6} />
-            3D 书架
-          </Link>
           <button
             type="button"
             className={primaryButtonClass}
@@ -361,7 +336,7 @@ export function LibraryPage() {
           <div className="mt-4">
             <EmptyState
               title="还没有照片"
-              description="上传一张照片，它会自动成为一本有厚度的书，之后可以摆放在 3D 书架上。"
+              description="上传一张照片，它会自动加入你的收藏，随时可以左右浏览与放大观看。"
               meta="EMPTY PHOTO SHELF"
               action={
                 <button
@@ -397,7 +372,7 @@ export function LibraryPage() {
         ) : (
           <div
             key={`${categoryFilter}-${sortBy}-${search}`}
-            className="collectible-shelf mt-8 grid grid-cols-2 gap-x-5 gap-y-10 pb-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+            className="collectible-rail mt-8 grid grid-cols-2 gap-x-5 gap-y-10 pb-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
           >
             {filteredBooks.map((book, index) => (
               <CollectibleCard
@@ -420,29 +395,27 @@ export function LibraryPage() {
         )}
       </div>
 
-      <CollectionDetail
-        book={detailBook}
-        category={detailBook ? categories.find((item) => item.id === detailBook.categoryId) : undefined}
+      {detailIndex !== null ? <CollectionDetail
+        books={filteredBooks}
+        index={detailIndex}
+        categoryOf={(book) => categories.find((item) => item.id === book.categoryId)}
         origin={detailOrigin}
         onClose={() => {
-          setDetailBook(null)
+          setDetailIndex(null)
           setDetailOrigin(null)
         }}
+        onIndexChange={setDetailIndex}
         onEdit={editFromDetail}
-      />
+      /> : null}
 
       <PhotoEditor
         open={photoEditorOpen}
         book={editingBook}
         categories={categories}
-        shelves={shelves}
-        placements={placements}
         onClose={() => setPhotoEditorOpen(false)}
         onSave={handleSaveBook}
         onDelete={handleDeleteBook}
         onReplace={handleReplace}
-        onPlace={handlePlaceBook}
-        onUnplace={handleUnplaceBook}
       />
 
       <CategoryEditor
@@ -451,6 +424,7 @@ export function LibraryPage() {
         onClose={() => setCategoryEditorOpen(false)}
         onSave={handleSaveCategory}
         onDelete={handleDeleteCategory}
+        onAssetReady={addAsset}
       />
     </section>
   )

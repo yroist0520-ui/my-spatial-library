@@ -1,14 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import {
-  bookDescription,
-  bookName,
-  bookSpineColor,
-  bookThickness,
-  bookThumbnail,
-  bookTilt,
-} from '../../domain/photoMigration'
-import { findBookPlacement } from '../../domain/placementInfo'
-import type { Book, Category, Placement, Shelf } from '../../domain/types'
+import { bookDescription, bookName, bookThumbnail } from '../../domain/photoMigration'
+import type { Book, Category } from '../../domain/types'
 import { Modal } from '../Modal'
 import {
   inputClass,
@@ -22,40 +14,28 @@ interface PhotoEditorProps {
   open: boolean
   book: Book | null
   categories: Category[]
-  shelves: Shelf[]
-  placements: Placement[]
   onClose: () => void
   onSave: (book: Book) => void
   onDelete: (id: string) => void
   onReplace: (book: Book, file: File) => Promise<Book>
-  onPlace: (bookId: string, shelfId: string, levelId: string) => void
-  onUnplace: (bookId: string) => void
 }
 
 export function PhotoEditor({
   open,
   book,
   categories,
-  shelves,
-  placements,
   onClose,
   onSave,
   onDelete,
   onReplace,
-  onPlace,
-  onUnplace,
 }: PhotoEditorProps) {
   const [draft, setDraft] = useState<Book | null>(book)
   const [error, setError] = useState('')
-  const [targetShelfId, setTargetShelfId] = useState('')
-  const [targetLevelId, setTargetLevelId] = useState('')
 
   useEffect(() => {
     if (open) {
       setDraft(book)
       setError('')
-      setTargetShelfId('')
-      setTargetLevelId('')
     }
   }, [book, open])
 
@@ -78,14 +58,11 @@ export function PhotoEditor({
     return null
   }
 
-  const placement = findBookPlacement(draft.id, placements, shelves)
-  const targetShelf = shelves.find((shelf) => shelf.id === targetShelfId)
-
   return (
     <Modal
       open={open}
-      title="照片书籍"
-      subtitle="这些参数会直接用于 3D 书脊和封面"
+      title="照片信息"
+      subtitle="名称、描述与分类会显示在藏品详情中"
       onClose={onClose}
       wide
       footer={
@@ -166,6 +143,17 @@ export function PhotoEditor({
             />
           </div>
           <div>
+            <label className={labelClass} htmlFor="photo-note">
+              备注
+            </label>
+            <textarea
+              id="photo-note"
+              className={`${inputClass} mt-2 min-h-20 resize-y`}
+              value={draft.note}
+              onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+            />
+          </div>
+          <div>
             <label className={labelClass} htmlFor="photo-category">
               分类
             </label>
@@ -182,128 +170,6 @@ export function PhotoEditor({
                 </option>
               ))}
             </select>
-          </div>
-          <div>
-            <span className={labelClass}>书架位置</span>
-            {placement ? (
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <p className="text-sm text-ink">
-                  已摆放在「{placement.shelfName} · {placement.levelName}」
-                </p>
-                <button
-                  type="button"
-                  className={secondaryButtonClass}
-                  onClick={() => onUnplace(draft.id)}
-                >
-                  从书架取下
-                </button>
-              </div>
-            ) : shelves.length > 0 ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="选择书架"
-                  className={`${inputClass} max-w-40`}
-                  value={targetShelfId}
-                  onChange={(event) => {
-                    setTargetShelfId(event.target.value)
-                    setTargetLevelId('')
-                  }}
-                >
-                  <option value="">选择书架</option>
-                  {shelves.map((shelf) => (
-                    <option key={shelf.id} value={shelf.id}>
-                      {shelf.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="选择隔层"
-                  className={`${inputClass} max-w-40`}
-                  value={targetLevelId}
-                  onChange={(event) => setTargetLevelId(event.target.value)}
-                  disabled={!targetShelf}
-                >
-                  <option value="">选择隔层</option>
-                  {(targetShelf?.levels ?? []).map((level) => (
-                    <option key={level.id} value={level.id}>
-                      {level.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className={secondaryButtonClass}
-                  disabled={!targetShelfId || !targetLevelId}
-                  onClick={() => {
-                    onPlace(draft.id, targetShelfId, targetLevelId)
-                    setTargetShelfId('')
-                    setTargetLevelId('')
-                  }}
-                >
-                  摆放到书架
-                </button>
-              </div>
-            ) : (
-              <p className="mt-2 text-xs text-ink-muted">
-                还没有书架，到 3D 书房创建后再摆放。
-              </p>
-            )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className={labelClass} htmlFor="photo-spine-text">
-                书脊文字
-              </label>
-              <input
-                id="photo-spine-text"
-                className={`${inputClass} mt-2`}
-                value={draft.spineText ?? ''}
-                onChange={(event) => setDraft({ ...draft, spineText: event.target.value })}
-              />
-            </div>
-            <label className="block">
-              <span className={labelClass}>书脊颜色</span>
-              <input
-                type="color"
-                className="mt-2 h-10 w-full rounded-xl border border-line bg-surface p-1"
-                value={bookSpineColor(draft)}
-                onChange={(event) => setDraft({ ...draft, spineColor: event.target.value })}
-              />
-            </label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className={labelClass} htmlFor="photo-thickness">
-                厚度 · {bookThickness(draft).toFixed(2)}
-              </label>
-              <input
-                id="photo-thickness"
-                type="range"
-                min={0.08}
-                max={0.32}
-                step={0.01}
-                className="mt-3 w-full accent-[#596a58]"
-                value={bookThickness(draft)}
-                onChange={(event) =>
-                  setDraft({ ...draft, thickness: Number(event.target.value) })
-                }
-              />
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="photo-tilt">
-                倾斜 · {Math.round((bookTilt(draft) * 180) / Math.PI)}°
-              </label>
-              <input
-                id="photo-tilt"
-                type="range"
-                min={-0.14}
-                max={0.14}
-                step={0.01}
-                className="mt-3 w-full accent-[#596a58]"
-                value={bookTilt(draft)}
-                onChange={(event) => setDraft({ ...draft, tilt: Number(event.target.value) })}
-              />
-            </div>
           </div>
           <div>
             <label className={labelClass} htmlFor="photo-tags">

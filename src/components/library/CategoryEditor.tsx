@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { createCategory } from '../../domain/factories'
-import type { Category } from '../../domain/types'
+import type { Asset, Category } from '../../domain/types'
+import { saveAssetFile } from '../../storage/assets'
+import { CoverImage } from './CoverImage'
 import { Modal } from '../Modal'
 import {
   inputClass,
@@ -15,6 +17,7 @@ interface CategoryEditorProps {
   onClose: () => void
   onSave: (category: Category) => void
   onDelete: (id: string) => void
+  onAssetReady: (asset: Asset) => void
 }
 
 const iconOptions = ['bookmark', 'layers', 'sparkles', 'leaf', 'box', 'heart']
@@ -25,8 +28,25 @@ export function CategoryEditor({
   onClose,
   onSave,
   onDelete,
+  onAssetReady,
 }: CategoryEditorProps) {
   const [draft, setDraft] = useState<Category>(() => createCategory({ name: '' }))
+  const [coverError, setCoverError] = useState('')
+
+  async function handleCover(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      setCoverError('')
+      const asset = await saveAssetFile(file, 'cover')
+      onAssetReady(asset)
+      setDraft((current) => ({ ...current, coverAssetId: asset.id }))
+    } catch (cause) {
+      setCoverError(cause instanceof Error ? cause.message : '封面上传失败')
+    } finally {
+      event.target.value = ''
+    }
+  }
 
   useEffect(() => {
     if (open) {
@@ -38,7 +58,7 @@ export function CategoryEditor({
     <Modal
       open={open}
       title={category ? '编辑分类' : '新增分类'}
-      subtitle="分类的标题、描述、颜色与图标都会显示在书架上"
+      subtitle="命名、配色与封面，让你的收藏井然有序"
       onClose={onClose}
       footer={
         <>
@@ -70,6 +90,24 @@ export function CategoryEditor({
       }
     >
       <div className="space-y-5">
+        <div>
+          <span className={labelClass}>分类封面</span>
+          <div className="mt-2 flex items-center gap-4">
+            <CoverImage
+              assetId={draft.coverAssetId ?? null}
+              title={draft.name || '分类'}
+              className="h-24 w-24 shrink-0"
+            />
+            <div className="min-w-0">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs transition-colors hover:border-accent">
+                选择图片
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleCover} />
+              </label>
+              <p className="mt-2 text-xs leading-5 text-ink-muted">封面用于标记这个分类，可留空。</p>
+              {coverError ? <p className="mt-1 text-xs text-red-700">{coverError}</p> : null}
+            </div>
+          </div>
+        </div>
         <div>
           <label className={labelClass} htmlFor="category-name">
             标题

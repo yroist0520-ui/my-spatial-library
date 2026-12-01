@@ -10,13 +10,7 @@ export function useAutoSaveStatus(): 'saved' | 'saving' {
       const changed =
         state.books !== previous.books ||
         state.categories !== previous.categories ||
-        state.rooms !== previous.rooms ||
-        state.shelves !== previous.shelves ||
-        state.sceneObjects !== previous.sceneObjects ||
-        state.placements !== previous.placements ||
-        state.assets !== previous.assets ||
-        state.versions !== previous.versions ||
-        state.studioBackgroundAssetId !== previous.studioBackgroundAssetId
+        state.assets !== previous.assets
       if (!changed) {
         return
       }

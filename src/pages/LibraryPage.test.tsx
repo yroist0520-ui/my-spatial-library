@@ -18,14 +18,9 @@ describe('LibraryPage', () => {
     useLibraryStore.setState({
       books: [],
       categories: [],
-      rooms: [],
-      shelves: [],
-      sceneObjects: [],
-      placements: [],
       assets: [],
-      versions: [],
-      studioBackgroundAssetId: null,
       tombstones: [],
+      bookOrder: [],
     })
   })
 

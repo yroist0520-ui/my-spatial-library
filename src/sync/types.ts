@@ -1,12 +1,7 @@
 export const SYNC_COLLECTIONS = [
   'books',
   'categories',
-  'rooms',
-  'shelves',
-  'sceneObjects',
-  'placements',
   'assets',
-  'versions',
 ] as const
 
 export type SyncCollection = (typeof SYNC_COLLECTIONS)[number]

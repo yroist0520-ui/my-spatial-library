@@ -35,12 +35,8 @@ function itemUpdatedAt(item: LocalItem | Record<string, unknown>, fallback: stri
 function getLocalItem(state: LibraryState, collection: SyncCollection, id: string): LocalItem | null {
   if (collection === 'books') return (state.books as unknown as LocalItem[]).find((item) => item.id === id) ?? null
   if (collection === 'categories') return (state.categories as unknown as LocalItem[]).find((item) => item.id === id) ?? null
-  if (collection === 'rooms') return (state.rooms as unknown as LocalItem[]).find((item) => item.id === id) ?? null
-  if (collection === 'shelves') return (state.shelves as unknown as LocalItem[]).find((item) => item.id === id) ?? null
-  if (collection === 'sceneObjects') return (state.sceneObjects as unknown as LocalItem[]).find((item) => item.id === id) ?? null
-  if (collection === 'placements') return (state.placements as unknown as LocalItem[]).find((item) => item.id === id) ?? null
   if (collection === 'assets') return (state.assets as unknown as LocalItem[]).find((item) => item.id === id) ?? null
-  return (state.versions as unknown as LocalItem[]).find((item) => item.id === id) ?? null
+  return null
 }
 
 function collectLocalItems(state: LibraryState): WorkspaceRow[] {

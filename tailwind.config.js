@@ -12,7 +12,7 @@ export default {
         line: 'rgb(var(--color-line) / <alpha-value>)',
         accent: 'rgb(var(--color-accent) / <alpha-value>)',
         'accent-soft': 'rgb(var(--color-accent-soft) / <alpha-value>)',
-        shelf: 'rgb(var(--color-shelf) / <alpha-value>)',
+        frame: 'rgb(var(--color-frame) / <alpha-value>)',
         'detail-bg': 'rgb(var(--color-detail-bg) / <alpha-value>)',
       },
       fontFamily: {
