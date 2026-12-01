@@ -75,60 +75,120 @@
     contain-intrinsic-size: auto 320px;
   }
 
+  /*
+   * 2D 书籍立体组件：封面为 z=0 平面，书脊侧面沿 z 轴向后延伸，
+   * 封面旋转时书脊自然露出（几何推导保证正面朝外、文字不镜像）。
+   * 亮度/透明度由外层按滑动位置写入 CSS 变量。
+   */
+  .book3d-spine {
+    position: absolute;
+    top: 1%;
+    bottom: 1%;
+    width: var(--book-depth, 20px);
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.1) 52%, rgba(0, 0, 0, 0.28)),
+      var(--book-spine-color, #8a9a82);
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.24);
+  }
+
+  .book3d-spine > span {
+    writing-mode: vertical-rl;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    color: rgba(255, 255, 255, 0.85);
+    white-space: nowrap;
+  }
+
+  /* 左侧面：贴着封面左缘向后延伸，正面朝左（旋转右缘向后时可见） */
+  .book3d-spine-left {
+    left: calc(var(--book-depth, 20px) * -1);
+    transform-origin: right center;
+    transform: rotateY(-90deg);
+    border-radius: 4px 0 0 4px;
+  }
+
+  /* 右侧面：贴着封面右缘向后延伸，正面朝右（旋转左缘向后时可见） */
+  .book3d-spine-right {
+    right: calc(var(--book-depth, 20px) * -1);
+    transform-origin: left center;
+    transform: rotateY(90deg);
+    border-radius: 0 4px 4px 0;
+  }
+
   /* 横向图片浏览轨道 */
   .photo-carousel {
-    --slide-size: 80%;
+    --slide-size: 72%;
     --slide-gap: 14px;
   }
 
   @media (min-width: 640px) {
-    .photo-carousel { --slide-size: 50%; --slide-gap: 20px; }
+    .photo-carousel { --slide-size: 48%; --slide-gap: 20px; }
   }
 
   @media (min-width: 1024px) {
-    .photo-carousel { --slide-size: 36%; --slide-gap: 26px; }
+    .photo-carousel { --slide-size: 34%; --slide-gap: 26px; }
   }
 
   @media (min-width: 1440px) {
-    .photo-carousel { --slide-size: 32%; --slide-gap: 30px; }
+    .photo-carousel { --slide-size: 30%; --slide-gap: 30px; }
   }
 
   .photo-carousel-viewport {
     overflow: hidden;
-    padding: 40px 0 24px;
+    padding: 44px 0 26px;
     touch-action: pan-y pinch-zoom;
     /* 封面墙透视：两侧照片像黑胶封面一样向中心旋转 */
-    perspective: 1500px;
-    perspective-origin: 50% 42%;
+    perspective: 1150px;
+    perspective-origin: 50% 45%;
   }
 
   .photo-carousel-container {
     display: flex;
     touch-action: pan-y pinch-zoom;
     margin-left: calc(var(--slide-gap) * -1);
+    /* 3D 链路：让视口的 perspective 逐层传播到书体与书脊面 */
+    transform-style: preserve-3d;
   }
 
   .photo-carousel-slide {
     flex: 0 0 var(--slide-size);
     min-width: 0;
     padding-left: var(--slide-gap);
+    transform-style: preserve-3d;
     /* 立体参数由 JS 逐帧写入，此处只定义旋转上限 */
-    --tilt-angle: 15deg;
+    --tilt-angle: 24deg;
+  }
+
+  @media (min-width: 640px) {
+    .photo-carousel-slide { --tilt-angle: 30deg; }
   }
 
   @media (min-width: 1024px) {
-    .photo-carousel-slide { --tilt-angle: 26deg; }
+    .photo-carousel-slide { --tilt-angle: 38deg; }
   }
 
   .photo-slide {
     width: 100%;
     transform:
-      translateZ(calc(var(--slide-offset, 0) * -80px))
+      translateZ(calc(var(--slide-offset, 0) * -110px))
       rotateY(calc(var(--slide-offset, 0) * var(--tilt-angle)))
       scale(var(--slide-scale, 1));
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  /* 透明度/滤镜只作用于叶子面：祖先带 opacity 或 filter 会强制 3D 拍平 */
+  .photo-slide-cover,
+  .photo-slide .book3d-spine {
     opacity: var(--slide-opacity, 1);
     filter: brightness(var(--slide-brightness, 1)) saturate(var(--slide-saturate, 1));
-    will-change: transform, opacity, filter;
   }
 
   .photo-slide-cover {
@@ -187,6 +247,11 @@
   .collectible-scene {
     perspective: 900px;
     perspective-origin: 50% 40%;
+  }
+
+  .collectible-scene > button,
+  .collectible-book {
+    transform-style: preserve-3d;
   }
 
   @keyframes collectible-enter {

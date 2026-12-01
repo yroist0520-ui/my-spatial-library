@@ -1,7 +1,12 @@
 import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { bookName, bookThumbnail } from '../../domain/photoMigration'
+import {
+  bookName,
+  bookSpineColor,
+  bookThickness,
+  bookThumbnail,
+} from '../../domain/photoMigration'
 import type { Book } from '../../domain/types'
 import { useAssetUrl } from '../../hooks/useAssetUrl'
 
@@ -17,12 +22,26 @@ interface SlideProps {
   onOpen?: (book: Book, coverElement: HTMLElement) => void
 }
 
+/** 由书籍厚度参数换算 3D 书脊深度（px），限制在自然范围内 */
+function spineDepth(thickness: number): number {
+  const t = Math.max(0.12, Math.min(0.26, thickness))
+  return Math.round(14 + (t - 0.12) * 170)
+}
+
 function PhotoSlide({ book, onOpen }: SlideProps) {
   const coverRef = useRef<HTMLButtonElement>(null)
   const url = useAssetUrl(bookThumbnail(book))
+  const depth = spineDepth(bookThickness(book))
+  const spineColor = bookSpineColor(book)
+  const spineText = book.spineText?.trim() || bookName(book)
+  const spineLabel = spineText.slice(0, 6)
+  const bookVars = {
+    '--book-depth': `${depth}px`,
+    '--book-spine-color': spineColor,
+  } as React.CSSProperties
 
   return (
-    <div className="photo-slide">
+    <div className="photo-slide" style={bookVars}>
       <button
         type="button"
         ref={coverRef}
@@ -47,20 +66,18 @@ function PhotoSlide({ book, onOpen }: SlideProps) {
             <span className="font-display text-3xl text-ink-muted">{bookName(book).slice(0, 2)}</span>
           </div>
         )}
-        {/* 封面右侧的纸张厚度暗示：旋转时像黑胶封套一样有实体感 */}
-        <div
-          className="pointer-events-none absolute inset-y-[3px] right-0 w-[6px]"
-          aria-hidden="true"
-          style={{
-            background:
-              'linear-gradient(to left, rgba(0,0,0,0.18) 0%, rgba(255,255,255,0.55) 38%, rgba(90,84,70,0.22) 100%)',
-          }}
-        />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 p-4 text-left text-sm text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           {bookName(book)}
         </span>
       </button>
+      {/* 书脊侧面：封面旋转时自然露出，颜色/文字随书籍自定义 */}
+      <div className="book3d-spine book3d-spine-left" aria-hidden="true">
+        <span>{spineLabel}</span>
+      </div>
+      <div className="book3d-spine book3d-spine-right" aria-hidden="true">
+        <span>{spineLabel}</span>
+      </div>
     </div>
   )
 }
@@ -122,14 +139,14 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
       // 以「滑块宽度 + 间距」为步长归一化，相邻滑块 ≈ ±1
       const center = rect.left + slideWidth / 2 - viewCenter
       const stride = slideWidth + (viewWidth > 640 ? 24 : 14)
-      const offset = Math.max(-1.4, Math.min(1.4, center / stride))
+      const offset = Math.max(-1.35, Math.min(1.35, center / stride))
       const abs = Math.abs(offset)
-      const depth = Math.min(abs, 1.25)
+      const depth = Math.min(abs, 1.2)
       node.style.setProperty('--slide-offset', offset.toFixed(4))
-      node.style.setProperty('--slide-scale', (1 - depth * 0.09).toFixed(4))
-      node.style.setProperty('--slide-opacity', (1 - depth * 0.34).toFixed(4))
-      node.style.setProperty('--slide-brightness', (1 - depth * 0.2).toFixed(4))
-      node.style.setProperty('--slide-saturate', (1 - depth * 0.16).toFixed(4))
+      node.style.setProperty('--slide-scale', (1 - depth * 0.1).toFixed(4))
+      node.style.setProperty('--slide-opacity', (1 - depth * 0.3).toFixed(4))
+      node.style.setProperty('--slide-brightness', (1 - depth * 0.22).toFixed(4))
+      node.style.setProperty('--slide-saturate', (1 - depth * 0.18).toFixed(4))
     })
   }, [emblaApi])
 

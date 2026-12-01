@@ -20,6 +20,18 @@ interface PhotoEditorProps {
   onReplace: (book: Book, file: File) => Promise<Book>
 }
 
+/** 低饱和度、自然优雅的书脊预设色（鼠尾草绿 / 雾霾蓝 / 奶油白 / 灰粉 / 陶土橘 / 深棕 / 炭黑 / 暖灰） */
+const SPINE_PRESETS = [
+  '#9caf88',
+  '#7d95b5',
+  '#e8e2d4',
+  '#d9a7a7',
+  '#c96b45',
+  '#6b4f3a',
+  '#3a3a38',
+  '#a8a29a',
+] as const
+
 export function PhotoEditor({
   open,
   book,
@@ -190,6 +202,116 @@ export function PhotoEditor({
               }
             />
           </div>
+
+          {/* 装帧：书脊与书体立体参数 */}
+          <div className="rounded-xl border border-line bg-surface-raised/60 p-4">
+            <p className="note-label">装帧 · 书脊</p>
+            <div className="mt-3 space-y-4">
+              <div>
+                <label className="text-xs text-ink-muted" htmlFor="photo-spine-text">
+                  书脊文字（最多显示 7 字）
+                </label>
+                <input
+                  id="photo-spine-text"
+                  className={`${inputClass} mt-1.5`}
+                  value={draft.spineText ?? ''}
+                  placeholder="默认使用照片名称"
+                  maxLength={12}
+                  onChange={(event) => setDraft({ ...draft, spineText: event.target.value })}
+                />
+              </div>
+              <div>
+                <span className="text-xs text-ink-muted">书脊颜色</span>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {SPINE_PRESETS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={`书脊颜色 ${color}`}
+                      onClick={() => setDraft({ ...draft, spineColor: color })}
+                      className={`h-6 w-6 rounded-full border transition-transform ${
+                        (draft.spineColor ?? '#8a9a82') === color
+                          ? 'scale-110 border-ink shadow-[0_0_0_2px_rgb(var(--color-surface))] inset-shadow-sm'
+                          : 'border-black/10 hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                  <label className="ml-1 flex cursor-pointer items-center gap-1.5 text-xs text-ink-muted">
+                    自定义
+                    <input
+                      type="color"
+                      aria-label="自定义书脊颜色"
+                      value={draft.spineColor ?? '#8a9a82'}
+                      className="h-6 w-8 cursor-pointer rounded border border-line bg-transparent p-0"
+                      onChange={(event) => setDraft({ ...draft, spineColor: event.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-ink-muted" htmlFor="photo-thickness">
+                  书籍厚度
+                </label>
+                <input
+                  id="photo-thickness"
+                  type="range"
+                  min={0.12}
+                  max={0.26}
+                  step={0.01}
+                  value={draft.thickness ?? 0.16}
+                  className="mt-2 w-full accent-[rgb(var(--color-accent))]"
+                  onChange={(event) => setDraft({ ...draft, thickness: Number(event.target.value) })}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-ink-muted" htmlFor="photo-tilt">
+                  倾斜角度 {Math.round((draft.tilt ?? 0) * 90)}°
+                </label>
+                <input
+                  id="photo-tilt"
+                  type="range"
+                  min={-0.1}
+                  max={0.1}
+                  step={0.005}
+                  value={draft.tilt ?? 0}
+                  className="mt-2 w-full accent-[rgb(var(--color-accent))]"
+                  onChange={(event) => setDraft({ ...draft, tilt: Number(event.target.value) })}
+                />
+              </div>
+              {/* 装帧预览：实时反映书脊颜色与厚度 */}
+              <div className="flex justify-center pt-1">
+                <div
+                  className="relative flex aspect-[3/4] w-24 overflow-hidden rounded-md border border-black/10 bg-surface-raised shadow-[0_10px_24px_-12px_rgba(0,0,0,0.4)]"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="w-[22%] shrink-0"
+                    style={{
+                      backgroundColor: draft.spineColor ?? '#8a9a82',
+                      boxShadow:
+                        'inset -4px 0 8px rgba(0,0,0,0.28), inset 2px 0 3px rgba(255,255,255,0.12)',
+                    }}
+                  >
+                    <span
+                      className="flex h-full items-center justify-center text-[7px] font-medium tracking-widest text-white/80"
+                      style={{ writingMode: 'vertical-rl' }}
+                    >
+                      {(draft.spineText?.trim() || bookName(draft)).slice(0, 7)}
+                    </span>
+                  </div>
+                  <div className="h-full flex-1">
+                    <CoverImage
+                      assetId={bookThumbnail(draft)}
+                      title={bookName(draft)}
+                      className="h-full w-full"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <p className="text-xs text-ink-muted">
             上传于 {new Date(draft.uploadedAt ?? draft.createdAt).toLocaleString('zh-CN')}
           </p>
