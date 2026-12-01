@@ -123,22 +123,23 @@
 
   /* 横向图片浏览轨道 */
   .photo-carousel {
-    --slide-size: 72%;
+    /* 滑块收窄保证左右候选始终有可辨认的露出面积（约 55%±gaps 均分两侧） */
+    --slide-size: 54%;
     --slide-gap: 14px;
     /* 统一展示高度：封面宽度按原始宽高比动态计算，不裁切不拉伸 */
     --slide-h: clamp(300px, 46vh, 440px);
   }
 
   @media (min-width: 640px) {
-    .photo-carousel { --slide-size: 48%; --slide-gap: 20px; --slide-h: clamp(360px, 50vh, 500px); }
+    .photo-carousel { --slide-size: 40%; --slide-gap: 20px; --slide-h: clamp(360px, 50vh, 500px); }
   }
 
   @media (min-width: 1024px) {
-    .photo-carousel { --slide-size: 34%; --slide-gap: 26px; --slide-h: clamp(400px, 56vh, 560px); }
+    .photo-carousel { --slide-size: 30%; --slide-gap: 26px; --slide-h: clamp(400px, 56vh, 560px); }
   }
 
   @media (min-width: 1440px) {
-    .photo-carousel { --slide-size: 30%; --slide-gap: 30px; }
+    .photo-carousel { --slide-size: 26%; --slide-gap: 30px; }
   }
 
   .photo-carousel-viewport {
@@ -153,8 +154,10 @@
   .photo-carousel-container {
     display: flex;
     align-items: center;
+    /* 用标准 gap 提供滑块间距：负 margin/padding hack 会干扰 Embla
+       的 align:center 计算，导致整个轨道偏移、某一侧候选被裁掉 */
+    gap: var(--slide-gap);
     touch-action: pan-y pinch-zoom;
-    margin-left: calc(var(--slide-gap) * -1);
     /* 3D 链路：让视口的 perspective 逐层传播到书体与书脊面 */
     transform-style: preserve-3d;
   }
@@ -162,7 +165,6 @@
   .photo-carousel-slide {
     flex: 0 0 var(--slide-size);
     min-width: 0;
-    padding-left: var(--slide-gap);
     transform-style: preserve-3d;
     /* 立体参数由 JS 逐帧写入，此处只定义旋转上限 */
     --tilt-angle: 24deg;
@@ -178,6 +180,9 @@
 
   .photo-slide {
     width: 100%;
+    /* 关键：补齐 3D 链路。缺了 preserve-3d 时视口的 perspective
+       传不到书体，rotateY 会退化成正交压扁（封面无透视、书脊拍平） */
+    transform-style: preserve-3d;
   }
 
   /* 书体：宽度按原始宽高比动态计算，aspect-ratio 推出高度，图片永不变形 */

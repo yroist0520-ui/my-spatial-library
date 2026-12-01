@@ -135,14 +135,21 @@ function PhotoSlide({ book, onOpen }: SlideProps) {
  * 拖动过程中角度随位置连续变化；支持鼠标拖动、触屏手势、滚轮、按钮与方向键。
  */
 export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarouselProps) {
+  // 小收藏集复制一份滑块再喂给 Embla：2~3 张图（或超宽屏）时轨道总宽不足，
+  // Embla 会静默停用 loop，导致第一张/最后一张的某一侧候选消失。
+  // 复制后 loop 始终可用，边界处左侧显示最后一张、右侧显示第一张。
+  // 单张图不复制、不显示虚假候选，居中展示主图即可。
+  const renderBooks =
+    books.length === 1 || books.length > 3 ? books : [...books, ...books]
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: 'center',
     containScroll: false,
-    loop: books.length > 2,
+    loop: books.length >= 2,
     skipSnaps: false,
     duration: 26,
   })
   const [selected, setSelected] = useState(0)
+  const selectedBookIndex = selected % books.length
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
   const wheelLock = useRef(0)
@@ -185,15 +192,17 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
       const slideWidth = rect.width || 1
       // 以「滑块宽度 + 间距」为步长归一化，相邻滑块 ≈ ±1
       const center = rect.left + slideWidth / 2 - viewCenter
-      const stride = slideWidth + (viewWidth > 640 ? 24 : 14)
+      const gap = viewWidth > 1024 ? 30 : viewWidth > 640 ? 20 : 14
+      const stride = slideWidth + gap
       const offset = Math.max(-1.35, Math.min(1.35, center / stride))
       const abs = Math.abs(offset)
       const depth = Math.min(abs, 1.2)
       node.style.setProperty('--slide-offset', offset.toFixed(4))
       node.style.setProperty('--slide-scale', (1 - depth * 0.1).toFixed(4))
-      node.style.setProperty('--slide-opacity', (1 - depth * 0.3).toFixed(4))
-      node.style.setProperty('--slide-brightness', (1 - depth * 0.22).toFixed(4))
-      node.style.setProperty('--slide-saturate', (1 - depth * 0.18).toFixed(4))
+      // 候选图保持足够可辨认：透明度与亮度衰减克制一些
+      node.style.setProperty('--slide-opacity', (1 - depth * 0.24).toFixed(4))
+      node.style.setProperty('--slide-brightness', (1 - depth * 0.18).toFixed(4))
+      node.style.setProperty('--slide-saturate', (1 - depth * 0.14).toFixed(4))
     })
   }, [emblaApi])
 
@@ -290,8 +299,12 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
         onClickCapture={suppressClickIfDragged}
       >
         <div className="photo-carousel-container">
-          {books.map((book) => (
-            <div className="photo-carousel-slide" key={book.id}>
+          {renderBooks.map((book, index) => (
+            <div
+              className="photo-carousel-slide"
+              key={`${book.id}-${index}`}
+              style={books.length === 1 ? { flex: '0 0 80%' } : undefined}
+            >
               <PhotoSlide book={book} onOpen={onOpen} />
             </div>
           ))}
@@ -317,24 +330,26 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
         <ChevronRight size={20} strokeWidth={1.6} />
       </button>
 
-      <div className="mt-6 flex items-center justify-center gap-3">
-        <span className="note-label tabular-nums">
-          {String(selected + 1).padStart(2, '0')} / {String(books.length).padStart(2, '0')}
-        </span>
-        <div className="flex gap-1.5">
-          {books.slice(0, Math.min(books.length, 12)).map((book, index) => (
-            <button
-              key={book.id}
-              type="button"
-              aria-label={`跳转到第 ${index + 1} 张`}
-              onClick={() => emblaApi?.scrollTo(index)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                index === selected ? 'w-6 bg-accent' : 'w-1.5 bg-line hover:bg-ink-muted'
-              }`}
-            />
-          ))}
+      {books.length > 1 ? (
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <span className="note-label tabular-nums">
+            {String(selectedBookIndex + 1).padStart(2, '0')} / {String(books.length).padStart(2, '0')}
+          </span>
+          <div className="flex gap-1.5">
+            {books.slice(0, Math.min(books.length, 12)).map((book, index) => (
+              <button
+                key={book.id}
+                type="button"
+                aria-label={`跳转到第 ${index + 1} 张`}
+                onClick={() => emblaApi?.scrollTo(index)}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  index === selectedBookIndex ? 'w-6 bg-accent' : 'w-1.5 bg-line hover:bg-ink-muted'
+                }`}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }
