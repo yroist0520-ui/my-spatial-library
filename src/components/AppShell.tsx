@@ -2,6 +2,8 @@ import { Boxes, House, Library, PenTool, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { CloudSyncBadge } from './CloudSyncBadge'
+import { ThemeSwitcher } from './ThemeSwitcher'
+import { useTheme } from '../hooks/useTheme'
 
 const CloudSyncPanel = lazy(() =>
   import('./CloudSyncPanel').then((module) => ({ default: module.CloudSyncPanel })),
@@ -41,6 +43,7 @@ function mobileLinkClass(isActive: boolean): string {
 }
 
 export function AppShell() {
+  useTheme()
   const hydrated = useHydrated()
   const [cloudOpen, setCloudOpen] = useState(false)
   const bookCount = useLibraryStore((state) => state.books.length)
@@ -90,6 +93,7 @@ export function AppShell() {
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
                 {hydrated ? '本地缓存就绪' : '正在载入'}
               </div>
+              <ThemeSwitcher />
               <CloudSyncBadge onClick={() => setCloudOpen(true)} />
             </div>
           </header>

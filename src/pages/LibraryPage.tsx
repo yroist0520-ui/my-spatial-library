@@ -1,20 +1,20 @@
-import { Boxes, FolderPlus, Pencil, Search, Upload } from 'lucide-react'
+import { Boxes, FolderPlus, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { CategoryEditor } from '../components/library/CategoryEditor'
-import { CoverImage } from '../components/library/CoverImage'
+import { CollectionDetail } from '../components/library/CollectionDetail'
+import { CollectibleCard } from '../components/library/CollectibleCard'
 import { PhotoEditor } from '../components/library/PhotoEditor'
 import { primaryButtonClass, secondaryButtonClass } from '../components/uiClasses'
-import { bookDescription, bookName, bookThumbnail, migratePhotoBook } from '../domain/photoMigration'
-import { findBookPlacement } from '../domain/placementInfo'
+import { bookDescription, bookName, migratePhotoBook } from '../domain/photoMigration'
 import { createPlacement } from '../domain/factories'
 import type { Book, Category } from '../domain/types'
 import { deleteAssetFile } from '../storage/assets'
 import { savePhotoFile } from '../storage/photos'
 import { useLibraryStore } from '../store/libraryStore'
 
-type SortBy = 'uploaded' | 'name'
+type SortBy = 'uploaded' | 'name' | 'manual'
 
 export function LibraryPage() {
   const books = useLibraryStore((state) => state.books)
@@ -33,17 +33,54 @@ export function LibraryPage() {
   const addPlacement = useLibraryStore((state) => state.addPlacement)
   const removePlacement = useLibraryStore((state) => state.removePlacement)
   const arrangeShelfLevel = useLibraryStore((state) => state.arrangeShelfLevel)
+  const bookOrder = useLibraryStore((state) => state.bookOrder)
+  const reorderBooks = useLibraryStore((state) => state.reorderBooks)
 
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [sortBy, setSortBy] = useState<SortBy>('uploaded')
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [photoEditorOpen, setPhotoEditorOpen] = useState(false)
+  const [detailBook, setDetailBook] = useState<Book | null>(null)
+  const [detailOrigin, setDetailOrigin] = useState<HTMLElement | null>(null)
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [categoryEditorOpen, setCategoryEditorOpen] = useState(false)
   const uploadRef = useRef<HTMLInputElement>(null)
+
+  function openDetail(book: Book, coverElement: HTMLElement): void {
+    setDetailOrigin(coverElement)
+    setDetailBook(book)
+  }
+
+  function editFromDetail(book: Book): void {
+    setDetailBook(null)
+    setEditingBook(book)
+    setPhotoEditorOpen(true)
+  }
+
+  /** 拖动藏品到另一本之上：交换两者在手动排序中的位置 */
+  function handleDropOn(targetId: string): void {
+    if (!draggingId || draggingId === targetId) {
+      setDraggingId(null)
+      setDropTargetId(null)
+      return
+    }
+    const ids = filteredBooks.map((book) => book.id)
+    const from = ids.indexOf(draggingId)
+    const to = ids.indexOf(targetId)
+    if (from >= 0 && to >= 0) {
+      const next = [...ids]
+      next.splice(to, 0, next.splice(from, 1)[0])
+      reorderBooks(next)
+      setSortBy('manual')
+    }
+    setDraggingId(null)
+    setDropTargetId(null)
+  }
 
   useEffect(() => {
     migratePhotoBooks()
@@ -55,20 +92,7 @@ export function LibraryPage() {
     [categories],
   )
 
-  const categoryMap = useMemo(
-    () => new Map(categories.map((category) => [category.id, category])),
-    [categories],
-  )
-
   const displayBooks = useMemo(() => books.map(migratePhotoBook), [books])
-
-  const placementMap = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof findBookPlacement>>()
-    for (const book of displayBooks) {
-      map.set(book.id, findBookPlacement(book.id, placements, shelves))
-    }
-    return map
-  }, [displayBooks, placements, shelves])
 
   const filteredBooks = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -84,12 +108,21 @@ export function LibraryPage() {
         .toLowerCase()
         .includes(keyword)
     })
-    return result.sort((a, b) =>
-      sortBy === 'name'
+    return result.sort((a, b) => {
+      if (sortBy === 'manual') {
+        const ai = bookOrder.indexOf(a.id)
+        const bi = bookOrder.indexOf(b.id)
+        if (ai !== -1 || bi !== -1) {
+          if (ai === -1) return 1
+          if (bi === -1) return -1
+          return ai - bi
+        }
+      }
+      return sortBy === 'name'
         ? bookName(a).localeCompare(bookName(b), 'zh-CN')
-        : (b.uploadedAt ?? b.createdAt).localeCompare(a.uploadedAt ?? a.createdAt),
-    )
-  }, [categoryFilter, displayBooks, search, sortBy])
+        : (b.uploadedAt ?? b.createdAt).localeCompare(a.uploadedAt ?? a.createdAt)
+    })
+  }, [categoryFilter, displayBooks, search, sortBy, bookOrder])
 
   async function handleUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const files = Array.from(event.target.files ?? [])
@@ -201,32 +234,32 @@ export function LibraryPage() {
     <section className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="note-label">PHOTO SHELF</p>
-          <h2 className="mt-2 font-display text-3xl tracking-tight">照片书架</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-ink-muted">
-            上传照片后，每张照片都会成为一本书。先在这里管理照片与分类，之后再到 3D 书架上摆放。
+          <p className="note-label">YOUR COLLECTION</p>
+          <h2 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">藏书</h2>
+          <p className="mt-3 max-w-xl text-sm leading-7 text-ink-muted">
+            {displayBooks.length} 件藏品，安静地陈列在你的书架上。
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/room" className={secondaryButtonClass}>
-            <span className="inline-flex items-center gap-2">
-              <Boxes size={16} strokeWidth={1.6} />
-              进入 3D 书架
-            </span>
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className={secondaryButtonClass}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-line text-ink-muted transition-colors hover:border-accent hover:text-ink"
+            aria-label="新建分类"
+            title="新建分类"
             onClick={() => {
               setEditingCategory(null)
               setCategoryEditorOpen(true)
             }}
           >
-            <span className="inline-flex items-center gap-2">
-              <FolderPlus size={16} strokeWidth={1.6} />
-              管理分类
-            </span>
+            <FolderPlus size={16} strokeWidth={1.6} />
           </button>
+          <Link
+            to="/room"
+            className="flex h-10 items-center gap-2 rounded-xl border border-line px-3 text-xs text-ink-muted transition-colors hover:border-accent hover:text-ink"
+          >
+            <Boxes size={16} strokeWidth={1.6} />
+            3D 书架
+          </Link>
           <button
             type="button"
             className={primaryButtonClass}
@@ -234,8 +267,8 @@ export function LibraryPage() {
             onClick={() => uploadRef.current?.click()}
           >
             <span className="inline-flex items-center gap-2">
-              <Upload size={16} strokeWidth={1.6} />
-              {uploading ? '上传中…' : '上传照片'}
+              <Plus size={16} strokeWidth={1.8} />
+              {uploading ? '上传中…' : '添加藏品'}
             </span>
           </button>
           <input
@@ -251,92 +284,78 @@ export function LibraryPage() {
 
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
 
-      <div>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h3 className="font-display text-lg">分类</h3>
-          <span className="note-label">CATEGORIES</span>
-        </div>
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('all')}
-            aria-pressed={categoryFilter === 'all'}
-            className={`surface-card min-w-36 shrink-0 p-4 text-left transition-colors ${
-              categoryFilter === 'all' ? 'border-accent bg-accent-soft' : 'hover:border-accent'
-            }`}
-          >
-            <p className="font-display text-base">全部照片</p>
-            <p className="mt-2 text-xs text-ink-muted">{displayBooks.length} 张</p>
-          </button>
-          {orderedCategories.map((category) => (
-            <div key={category.id} className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter(category.id)}
-                aria-pressed={categoryFilter === category.id}
-                className={`surface-card min-w-44 p-4 pr-10 text-left transition-colors ${
-                  categoryFilter === category.id ? 'border-accent bg-accent-soft' : 'hover:border-accent'
-                }`}
-                style={{ borderTopColor: category.color }}
-              >
-                <p className="font-display text-base">{category.name}</p>
-                <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-muted">
-                  {category.description || '暂无描述'}
-                </p>
-                <p className="mt-2 text-xs text-ink-muted">
-                  {displayBooks.filter((book) => book.categoryId === category.id).length} 张
-                </p>
-              </button>
-              <button
-                type="button"
-                aria-label={`编辑分类 ${category.name}`}
-                className="absolute right-2 top-2 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink"
-                onClick={() => {
-                  setEditingCategory(category)
-                  setCategoryEditorOpen(true)
-                }}
-              >
-                <Pencil size={14} strokeWidth={1.6} />
-              </button>
-            </div>
-          ))}
-        </div>
+      {/* 分类：轻量标签，简洁不喧宾夺主 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter('all')}
+          aria-pressed={categoryFilter === 'all'}
+          className={`rounded-full border px-4 py-1.5 text-xs transition-all duration-300 ${
+            categoryFilter === 'all'
+              ? 'border-accent bg-accent text-white'
+              : 'border-line text-ink-muted hover:border-accent hover:text-ink'
+          }`}
+        >
+          全部
+        </button>
+        {orderedCategories.map((category) => {
+          const active = categoryFilter === category.id
+          return (
+            <button
+              key={category.id}
+              type="button"
+              onClick={() => setCategoryFilter(category.id)}
+              aria-pressed={active}
+              className={`group flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs transition-all duration-300 ${
+                active
+                  ? 'border-transparent text-white'
+                  : 'border-line text-ink-muted hover:border-accent hover:text-ink'
+              }`}
+              style={active ? { backgroundColor: category.color } : undefined}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full transition-transform duration-300 group-hover:scale-125"
+                style={{ backgroundColor: active ? 'rgba(255,255,255,0.9)' : category.color }}
+              />
+              {category.name}
+            </button>
+          )
+        })}
       </div>
 
       <div>
-        <div className="surface-card flex flex-wrap items-center gap-3 p-3">
-          <label className="relative min-w-56 flex-1">
+        {/* 轻量检索：细线输入，不抢藏品视觉 */}
+        <div className="flex items-center justify-between gap-4">
+          <label className="relative w-full max-w-xs">
             <Search
-              size={16}
+              size={15}
               strokeWidth={1.6}
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-ink-muted"
             />
             <input
-              aria-label="搜索照片"
-              className="w-full rounded-xl border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none transition-colors focus:border-accent"
-              placeholder="搜索名称、描述或标签"
+              aria-label="搜索藏品"
+              className="w-full border-0 border-b border-line bg-transparent py-2 pl-6 pr-2 text-sm outline-none transition-colors focus:border-accent"
+              placeholder="搜索藏品…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
           <select
-            aria-label="照片排序"
-            className="rounded-xl border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+            aria-label="藏品排序"
+            className="shrink-0 border-0 border-b border-line bg-transparent py-2 text-xs text-ink-muted outline-none transition-colors focus:border-accent"
             value={sortBy}
             onChange={(event) => setSortBy(event.target.value as SortBy)}
           >
-            <option value="uploaded">最近上传</option>
-            <option value="name">名称</option>
+            <option value="uploaded">最近收藏</option>
+            <option value="name">按名称</option>
+            <option value="manual">手动排序</option>
           </select>
         </div>
 
-        <div className="mt-4 flex items-baseline justify-between">
-          <h3 className="font-display text-lg">全部照片</h3>
-          <span className="note-label">
-            {filteredBooks.length} / {displayBooks.length}
-          </span>
-        </div>
+        <p className="mt-4 text-[11px] text-ink-muted">
+          拖动藏品可调整陈列顺序 · 点击查看藏品详情
+        </p>
 
         {displayBooks.length === 0 ? (
           <div className="mt-4">
@@ -376,37 +395,41 @@ export function LibraryPage() {
             />
           </div>
         ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredBooks.map((book) => (
-              <button
+          <div
+            key={`${categoryFilter}-${sortBy}-${search}`}
+            className="collectible-shelf mt-8 grid grid-cols-2 gap-x-5 gap-y-10 pb-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          >
+            {filteredBooks.map((book, index) => (
+              <CollectibleCard
                 key={book.id}
-                type="button"
-                onClick={() => {
-                  setEditingBook(book)
-                  setPhotoEditorOpen(true)
+                book={book}
+                index={index}
+                onOpen={openDetail}
+                dragging={draggingId === book.id}
+                dropTarget={dropTargetId === book.id && draggingId !== book.id}
+                onDragStart={setDraggingId}
+                onDragEnd={() => {
+                  setDraggingId(null)
+                  setDropTargetId(null)
                 }}
-                className="photo-card surface-card p-3 text-left transition-colors hover:border-accent"
-              >
-                <CoverImage
-                  assetId={bookThumbnail(book)}
-                  title={bookName(book)}
-                  className="aspect-[4/3] w-full"
-                />
-                <p className="mt-3 truncate text-sm">{bookName(book)}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
-                  <span>{categoryMap.get(book.categoryId ?? '')?.name ?? '未分类'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className={placementMap.get(book.id) ? 'text-accent' : undefined}>
-                    {placementMap.get(book.id)
-                      ? `${placementMap.get(book.id)?.shelfName} ${placementMap.get(book.id)?.levelName}`
-                      : '未摆放'}
-                  </span>
-                </p>
-              </button>
+                onDragOver={setDropTargetId}
+                onDrop={handleDropOn}
+              />
             ))}
           </div>
         )}
       </div>
+
+      <CollectionDetail
+        book={detailBook}
+        category={detailBook ? categories.find((item) => item.id === detailBook.categoryId) : undefined}
+        origin={detailOrigin}
+        onClose={() => {
+          setDetailBook(null)
+          setDetailOrigin(null)
+        }}
+        onEdit={editFromDetail}
+      />
 
       <PhotoEditor
         open={photoEditorOpen}

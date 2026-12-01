@@ -15,7 +15,7 @@ interface DemoPhoto {
 
 const demoPhotos: DemoPhoto[] = [
   {
-    file: 'photo-1.png',
+    file: 'photo-1.jpg',
     title: '京都 · 樱花雨',
     description: '春日京都，花瓣随风飘落，暖阳下的宁静街巷。',
     spineColor: '#d98fa6',
@@ -24,7 +24,7 @@ const demoPhotos: DemoPhoto[] = [
     category: 0,
   },
   {
-    file: 'photo-2.png',
+    file: 'photo-2.jpg',
     title: '冰岛 · 黑沙滩',
     description: '火山黑沙与白色浪花，日落把天空染成橙红色。',
     spineColor: '#c96b45',
@@ -33,7 +33,7 @@ const demoPhotos: DemoPhoto[] = [
     category: 0,
   },
   {
-    file: 'photo-3.png',
+    file: 'photo-3.jpg',
     title: '阿尔卑斯 · 湖光',
     description: '雪山倒映在碧绿的湖面，清晨薄雾还未散去。',
     spineColor: '#5f8f8a',
@@ -42,7 +42,7 @@ const demoPhotos: DemoPhoto[] = [
     category: 0,
   },
   {
-    file: 'photo-4.png',
+    file: 'photo-4.jpg',
     title: '巴黎 · 黄昏咖啡',
     description: '街角咖啡馆的露天座位，黄昏光线温柔。',
     spineColor: '#b08a5a',
@@ -51,7 +51,7 @@ const demoPhotos: DemoPhoto[] = [
     category: 1,
   },
   {
-    file: 'photo-5.png',
+    file: 'photo-5.jpg',
     title: '摩洛哥 · 蓝色小镇',
     description: '舍夫沙万的蓝色阶梯巷道，午后阳光明艳。',
     spineColor: '#4a78b0',
@@ -60,7 +60,7 @@ const demoPhotos: DemoPhoto[] = [
     category: 1,
   },
   {
-    file: 'photo-6.png',
+    file: 'photo-6.jpg',
     title: '城市 · 霓虹夜色',
     description: '夜晚的城市天际线，霓虹与水面的倒影交相辉映。',
     spineColor: '#3d4a72',
@@ -77,23 +77,31 @@ const demoCategories: Array<Pick<Category, 'name' | 'description' | 'color'>> = 
 
 /** 生成一张正方形缩略图，用于 2D 网格与 3D 书封面 */
 async function makeThumbnail(blob: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(blob)
-  const size = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (!context) {
+  if (typeof createImageBitmap !== 'function') {
     return blob
   }
-  const scale = Math.max(size / bitmap.width, size / bitmap.height)
-  const width = bitmap.width * scale
-  const height = bitmap.height * scale
-  context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height)
-  bitmap.close()
-  return await new Promise<Blob>((resolve) => {
-    canvas.toBlob((result) => resolve(result ?? blob), 'image/jpeg', 0.82)
-  })
+  try {
+    const bitmap = await createImageBitmap(blob)
+    const size = 512
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const context = canvas.getContext('2d')
+    if (!context) {
+      bitmap.close()
+      return blob
+    }
+    const scale = Math.max(size / bitmap.width, size / bitmap.height)
+    const width = bitmap.width * scale
+    const height = bitmap.height * scale
+    context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height)
+    bitmap.close()
+    return await new Promise<Blob>((resolve) => {
+      canvas.toBlob((result) => resolve(result ?? blob), 'image/jpeg', 0.82)
+    })
+  } catch {
+    return blob
+  }
 }
 
 let started = false
@@ -154,13 +162,22 @@ export async function seedDemoData(): Promise<void> {
 
     const books: Book[] = []
 
+    // 并行下载所有照片（大文件串行会拖慢首屏），再统一入库。
+    const loaded = await Promise.all(
+      demoPhotos.map(async (photo) => {
+        // 相对路径：兼容 GitHub Pages 子路径（/my-spatial-library/）与根路径部署
+        const response = await fetch(`${import.meta.env.BASE_URL}samples/${photo.file}`)
+        if (!response.ok) {
+          throw new Error(`无法加载示例照片 ${photo.file}`)
+        }
+        const original = await response.blob()
+        const thumbnail = await makeThumbnail(original)
+        return { original, thumbnail }
+      }),
+    )
+
     for (const [index, photo] of demoPhotos.entries()) {
-      const response = await fetch(`/samples/${photo.file}`)
-      if (!response.ok) {
-        throw new Error(`无法加载示例照片 ${photo.file}`)
-      }
-      const original = await response.blob()
-      const thumbnail = await makeThumbnail(original)
+      const { original, thumbnail } = loaded[index]
       const assetId = `demo-asset-${index + 1}`
       const thumbnailId = `demo-thumb-${index + 1}`
       await assetStore.put(assetId, original)
@@ -172,7 +189,7 @@ export async function seedDemoData(): Promise<void> {
           id: assetId,
           name: photo.title,
           kind: 'photo',
-          mimeType: original.type || 'image/png',
+          mimeType: original.type || 'image/jpeg',
           size: original.size,
           storagePath: `demo/${photo.file}`,
           thumbnailPath: `demo/thumb-${index + 1}.jpg`,

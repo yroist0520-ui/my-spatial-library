@@ -16,6 +16,7 @@ import type {
 import { createDefaultRoom, createDefaultShelf, createSceneVersion } from '../domain/factories'
 import { arrangeLevelLayout, restingY } from '../domain/arrangement'
 import { migratePhotoBook } from '../domain/photoMigration'
+import type { ThemeColors } from '../domain/theme'
 import { localStore } from '../storage/indexedDb'
 import type { SyncCollection, Tombstone } from '../sync/types'
 
@@ -30,6 +31,15 @@ export interface LibraryState {
   versions: SceneVersion[]
   studioBackgroundAssetId: string | null
   tombstones: Tombstone[]
+  /** 主题 id（预设主题）与用户自定义颜色覆盖 */
+  themeId: string
+  themeOverrides: Partial<ThemeColors>
+  setTheme: (id: string) => void
+  setThemeColor: (key: keyof ThemeColors, color: string) => void
+  resetThemeColors: () => void
+  /** 2D 藏书的手动排序（bookId 列表） */
+  bookOrder: string[]
+  reorderBooks: (orderedIds: string[]) => void
   addBook: (book: Book) => void
   updateBook: (id: string, patch: Partial<Book>) => void
   removeBook: (id: string) => void
@@ -83,6 +93,9 @@ const emptyData = {
   versions: [] as SceneVersion[],
   studioBackgroundAssetId: null as string | null,
   tombstones: [] as Tombstone[],
+  themeId: 'paper',
+  themeOverrides: {} as Partial<ThemeColors>,
+  bookOrder: [] as string[],
 }
 
 function withTombstone(
@@ -100,6 +113,17 @@ export const useLibraryStore = create<LibraryState>()(
   persist(
     (set, get) => ({
       ...emptyData,
+
+      setTheme: (id) => set({ themeId: id, themeOverrides: {} }),
+
+      setThemeColor: (key, color) =>
+        set((state) => ({
+          themeOverrides: { ...state.themeOverrides, [key]: color },
+        })),
+
+      resetThemeColors: () => set({ themeOverrides: {} }),
+
+      reorderBooks: (orderedIds) => set({ bookOrder: orderedIds }),
 
       addBook: (book) => set((state) => ({ books: [...state.books, book] })),
 
@@ -557,9 +581,12 @@ export const useLibraryStore = create<LibraryState>()(
         placements: state.placements,
         assets: state.assets,
         versions: state.versions,
-        studioBackgroundAssetId: state.studioBackgroundAssetId,
-        tombstones: state.tombstones,
-      }),
+      studioBackgroundAssetId: state.studioBackgroundAssetId,
+      tombstones: state.tombstones,
+      themeId: state.themeId,
+      themeOverrides: state.themeOverrides,
+      bookOrder: state.bookOrder,
+    }),
     },
   ),
 )

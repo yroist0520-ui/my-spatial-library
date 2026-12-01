@@ -11,6 +11,8 @@
   --color-line: 224 222 214;
   --color-accent: 89 106 88;
   --color-accent-soft: 231 236 228;
+  --color-shelf: 155 130 104;
+  --color-detail-bg: 242 240 233;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-display: Georgia, "Songti SC", "STSong", serif;
   --radius-xl: 16px;
@@ -30,6 +32,18 @@
     color: rgb(var(--color-ink));
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* 主题切换：颜色令牌平滑过渡，避免页面闪烁 */
+  body,
+  .surface-card,
+  input,
+  select,
+  textarea,
+  button {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: 340ms;
+    transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
   }
 
   * {
@@ -59,5 +73,102 @@
   .photo-card {
     content-visibility: auto;
     contain-intrinsic-size: auto 320px;
+  }
+
+  /* 藏品入场：轻微上移淡入，stagger 由内联 animationDelay 控制 */
+  .collectible-card {
+    opacity: 0;
+    animation: collectible-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: opacity, transform;
+  }
+
+  @keyframes collectible-enter {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* 收藏架层板：细腻的木质底座与柔和阴影 */
+  .collectible-shelf {
+    position: relative;
+  }
+
+  .collectible-shelf::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 10px;
+    border-radius: 0 0 6px 6px;
+    background: linear-gradient(
+      to bottom,
+      rgb(var(--color-shelf) / 0.9),
+      rgb(var(--color-shelf) / 0.65)
+    );
+    box-shadow: 0 10px 22px -10px rgb(var(--color-shelf) / 0.7);
+    pointer-events: none;
+  }
+
+  /* 详情沉浸层：恒定深色暗场 + 柔和毛玻璃，弱化书架、突出藏品 */
+  .detail-stage {
+    background: rgb(18 20 24 / 0.93);
+    -webkit-backdrop-filter: blur(24px) saturate(0.8);
+    backdrop-filter: blur(24px) saturate(0.8);
+  }
+
+  .detail-backdrop {
+    background: radial-gradient(
+      circle at 50% 42%,
+      rgb(var(--color-accent) / 0.22),
+      rgb(0 0 0 / 0) 65%
+    );
+    opacity: 0;
+    transition: opacity 520ms ease;
+  }
+
+  .detail-backdrop-visible {
+    opacity: 1;
+  }
+
+  /* 详情文字按时序淡入 */
+  .detail-text {
+    opacity: 0;
+    transform: translateY(12px);
+    animation: detail-text-in 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .detail-text-1 { animation-delay: 180ms; }
+  .detail-text-2 { animation-delay: 250ms; }
+  .detail-text-3 { animation-delay: 330ms; }
+  .detail-text-4 { animation-delay: 410ms; }
+  .detail-text-5 { animation-delay: 480ms; }
+
+  @keyframes detail-text-in {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .detail-chrome {
+    opacity: 0;
+    animation: detail-text-in 400ms ease 300ms forwards;
+  }
+}
+
+/* 尊重减少动画偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .collectible-card,
+  .detail-text,
+  .detail-chrome {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    opacity: 1 !important;
   }
 }
