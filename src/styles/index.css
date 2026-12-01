@@ -95,8 +95,11 @@
 
   .photo-carousel-viewport {
     overflow: hidden;
-    padding: 32px 0 16px;
+    padding: 40px 0 24px;
     touch-action: pan-y pinch-zoom;
+    /* 封面墙透视：两侧照片像黑胶封面一样向中心旋转 */
+    perspective: 1500px;
+    perspective-origin: 50% 42%;
   }
 
   .photo-carousel-container {
@@ -109,11 +112,23 @@
     flex: 0 0 var(--slide-size);
     min-width: 0;
     padding-left: var(--slide-gap);
+    /* 立体参数由 JS 逐帧写入，此处只定义旋转上限 */
+    --tilt-angle: 15deg;
+  }
+
+  @media (min-width: 1024px) {
+    .photo-carousel-slide { --tilt-angle: 26deg; }
   }
 
   .photo-slide {
     width: 100%;
-    will-change: transform, opacity;
+    transform:
+      translateZ(calc(var(--slide-offset, 0) * -80px))
+      rotateY(calc(var(--slide-offset, 0) * var(--tilt-angle)))
+      scale(var(--slide-scale, 1));
+    opacity: var(--slide-opacity, 1);
+    filter: brightness(var(--slide-brightness, 1)) saturate(var(--slide-saturate, 1));
+    will-change: transform, opacity, filter;
   }
 
   .photo-slide-cover {
@@ -166,6 +181,12 @@
     opacity: 0;
     animation: collectible-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     will-change: opacity, transform;
+  }
+
+  /* 悬停 3D 倾斜的透视容器 */
+  .collectible-scene {
+    perspective: 900px;
+    perspective-origin: 50% 40%;
   }
 
   @keyframes collectible-enter {
@@ -244,6 +265,11 @@
 
 /* 尊重减少动画偏好 */
 @media (prefers-reduced-motion: reduce) {
+  .photo-slide {
+    transform: none !important;
+    filter: none !important;
+  }
+
   .collectible-card,
   .detail-text,
   .detail-chrome {

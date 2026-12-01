@@ -1,5 +1,4 @@
 import useEmblaCarousel from 'embla-carousel-react'
-import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { bookName, bookThumbnail } from '../../domain/photoMigration'
@@ -15,23 +14,15 @@ interface PhotoCarouselProps {
 
 interface SlideProps {
   book: Book
-  active: boolean
   onOpen?: (book: Book, coverElement: HTMLElement) => void
 }
 
-function PhotoSlide({ book, active, onOpen }: SlideProps) {
+function PhotoSlide({ book, onOpen }: SlideProps) {
   const coverRef = useRef<HTMLButtonElement>(null)
   const url = useAssetUrl(bookThumbnail(book))
 
   return (
-    <motion.div
-      className="photo-slide"
-      animate={{
-        scale: active ? 1 : 0.9,
-        opacity: active ? 1 : 0.55,
-      }}
-      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-    >
+    <div className="photo-slide">
       <button
         type="button"
         ref={coverRef}
@@ -56,18 +47,28 @@ function PhotoSlide({ book, active, onOpen }: SlideProps) {
             <span className="font-display text-3xl text-ink-muted">{bookName(book).slice(0, 2)}</span>
           </div>
         )}
+        {/* 封面右侧的纸张厚度暗示：旋转时像黑胶封套一样有实体感 */}
+        <div
+          className="pointer-events-none absolute inset-y-[3px] right-0 w-[6px]"
+          aria-hidden="true"
+          style={{
+            background:
+              'linear-gradient(to left, rgba(0,0,0,0.18) 0%, rgba(255,255,255,0.55) 38%, rgba(90,84,70,0.22) 100%)',
+          }}
+        />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 p-4 text-left text-sm text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           {bookName(book)}
         </span>
       </button>
-    </motion.div>
+    </div>
   )
 }
 
 /**
  * 横向图片浏览轨道：像浏览收藏品一样左右翻阅。
- * 支持鼠标拖动、触屏/平板手势、滚轮、左右按钮与方向键；松手后惯性吸附。
+ * 封面墙式立体呈现——两侧照片像黑胶唱片封面一样向中心透视旋转，
+ * 拖动过程中角度随位置连续变化；支持鼠标拖动、触屏手势、滚轮、按钮与方向键。
  */
 export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarouselProps) {
   const [emblaRef, emblaApi] = useEmblaCarousel({
@@ -104,6 +105,34 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
     }
   }, [])
 
+  /**
+   * 立体封面墙核心：把每张滑块相对视口中心的距离写入 CSS 变量，
+   * 由 CSS 换算成 rotateY / translateZ / 缩放 / 亮度，随拖动逐帧连续变化。
+   */
+  const updateSlidePositions = useCallback((): void => {
+    if (!emblaApi) return
+    const rootNode = emblaApi.rootNode()
+    const viewRect = rootNode.getBoundingClientRect()
+    const viewWidth = viewRect.width || 1
+    const viewCenter = viewRect.left + viewWidth / 2
+    const nodes = emblaApi.slideNodes()
+    nodes.forEach((node) => {
+      const rect = node.getBoundingClientRect()
+      const slideWidth = rect.width || 1
+      // 以「滑块宽度 + 间距」为步长归一化，相邻滑块 ≈ ±1
+      const center = rect.left + slideWidth / 2 - viewCenter
+      const stride = slideWidth + (viewWidth > 640 ? 24 : 14)
+      const offset = Math.max(-1.4, Math.min(1.4, center / stride))
+      const abs = Math.abs(offset)
+      const depth = Math.min(abs, 1.25)
+      node.style.setProperty('--slide-offset', offset.toFixed(4))
+      node.style.setProperty('--slide-scale', (1 - depth * 0.09).toFixed(4))
+      node.style.setProperty('--slide-opacity', (1 - depth * 0.34).toFixed(4))
+      node.style.setProperty('--slide-brightness', (1 - depth * 0.2).toFixed(4))
+      node.style.setProperty('--slide-saturate', (1 - depth * 0.16).toFixed(4))
+    })
+  }, [emblaApi])
+
   useEffect(() => {
     if (!emblaApi) return
     const onSelect = (): void => {
@@ -120,9 +149,28 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
     }
   }, [emblaApi])
 
+  // 立体角度随滚动/拖动逐帧更新；resize 与初始化后同步一次
+  useEffect(() => {
+    if (!emblaApi) return
+    const update = (): void => updateSlidePositions()
+    update()
+    emblaApi.on('scroll', update)
+    emblaApi.on('settle', update)
+    emblaApi.on('reInit', update)
+    window.addEventListener('resize', update)
+    return () => {
+      emblaApi.off('scroll', update)
+      emblaApi.off('settle', update)
+      emblaApi.off('reInit', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [emblaApi, updateSlidePositions])
+
   useEffect(() => {
     emblaApi?.scrollTo(0, true)
-  }, [trackKey, emblaApi])
+    // 分类切换后等布局稳定再同步一次立体角度
+    requestAnimationFrame(updateSlidePositions)
+  }, [trackKey, emblaApi, updateSlidePositions])
 
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi])
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi])
@@ -169,9 +217,9 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
         onClickCapture={suppressClickIfDragged}
       >
         <div className="photo-carousel-container">
-          {books.map((book, index) => (
+          {books.map((book) => (
             <div className="photo-carousel-slide" key={book.id}>
-              <PhotoSlide book={book} active={index === selected} onOpen={onOpen} />
+              <PhotoSlide book={book} onOpen={onOpen} />
             </div>
           ))}
         </div>
