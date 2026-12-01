@@ -22,6 +22,10 @@ export interface Book {
   spineColor?: string
   thickness?: number
   tilt?: number
+  /** 原始图片宽度（px），用于按原始比例布局展示 */
+  width?: number
+  /** 原始图片高度（px），用于按原始比例布局展示 */
+  height?: number
   uploadedAt?: ISODate
   author: string | null
   coverAssetId: ID | null

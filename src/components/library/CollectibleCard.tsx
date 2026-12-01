@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import {
+  bookAspect,
   bookName,
   bookSpineColor,
   bookThickness,
@@ -8,6 +9,7 @@ import {
 } from '../../domain/photoMigration'
 import type { Book } from '../../domain/types'
 import { useAssetUrl } from '../../hooks/useAssetUrl'
+import { useLibraryStore } from '../../store/libraryStore'
 
 interface CollectibleCardProps {
   book: Book
@@ -35,10 +37,13 @@ function spineDepth(thickness: number): number {
   return Math.round(14 + (t - 0.12) * 170)
 }
 
+/** 缺省宽高比：元数据缺失时的占位比例，图片加载后立即按真实比例回填 */
+const FALLBACK_ASPECT = 0.75
+
 /**
  * 藏品卡：封面是绝对主角，左侧露出书脊细节。
- * 书体是真正的 CSS 3D 结构（封面 + 两侧书脊面），悬停时朝指针方向倾斜，
- * 书脊厚度自然露出，带光泽扫过；每张卡依据自身厚度/倾斜参数产生细微差异。
+ * 书体是真正的 CSS 3D 结构（封面 + 两侧书脊面）；书籍高度统一、
+ * 宽度按图片原始宽高比动态计算，壁纸保持竖版、横图保持横版，绝不裁切拉伸。
  */
 export function CollectibleCard({
   book,
@@ -55,6 +60,7 @@ export function CollectibleCard({
   const sceneRef = useRef<HTMLDivElement>(null)
   const url = useAssetUrl(bookThumbnail(book))
   const [tilt, setTilt] = useState<CoverTilt>(REST_TILT)
+  const [aspect, setAspect] = useState<number | null>(() => bookAspect(book))
   const thickness = bookThickness(book)
   const spineColor = bookSpineColor(book)
   const spineText = book.spineText?.trim() || bookName(book)
@@ -62,9 +68,6 @@ export function CollectibleCard({
 
   // 呼吸感：由 id 派生的稳定位移，让书列有高低错落（不随机跳动）
   const float = (index % 3) * 8
-  // 宽度随厚度轻微变化：厚书略宽
-  const widthShift = Math.round((thickness - 0.16) * 60)
-  const coverWidth = 100 + Math.max(-6, Math.min(8, widthShift))
   const rotationDeg = bookTilt(book) * 26
 
   // 指针跟随：光标位置换算成 ±12° 以内的 3D 倾角，离开时回弹归位
@@ -79,6 +82,18 @@ export function CollectibleCard({
   }
 
   const resetTilt = (): void => setTilt(REST_TILT)
+
+  /** 首次加载时从图片真实尺寸回填宽高比，并持久化到藏品数据 */
+  const handleNaturalSize = (img: HTMLImageElement): void => {
+    if (!img.naturalWidth || !img.naturalHeight) return
+    setAspect((current) => current ?? img.naturalWidth / img.naturalHeight)
+    if (!book.width || !book.height) {
+      useLibraryStore.getState().updateBook(book.id, {
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      })
+    }
+  }
 
   const bookTransform = `translateY(${tilt.lift}px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg)`
   const sheenAngle = 105 + tilt.y * 4
@@ -112,7 +127,6 @@ export function CollectibleCard({
           transform: `translateY(${float}px) rotate(${rotationDeg * 0.1}deg)`,
           outline: dropTarget ? '2px dashed rgb(var(--color-accent))' : undefined,
           outlineOffset: '8px',
-          borderRadius: dropTarget ? '12px' : undefined,
           transition: 'outline-color 180ms ease',
         }}
       >
@@ -132,22 +146,25 @@ export function CollectibleCard({
             aria-label={`打开藏品 ${bookName(book)}`}
             className="group block w-full text-left"
           >
-            {/* 3D 书体：封面为前面，两侧书脊面在倾斜时露出 */}
+            {/* 3D 书体：高度统一，宽度按原始宽高比 + 书脊深度计算 */}
             <div
               ref={coverRef}
-              className="collectible-book relative mx-auto"
+              className="collectible-book"
               style={{
-                width: `${coverWidth}%`,
+                '--book-aspect': String(aspect ?? FALLBACK_ASPECT),
                 '--book-depth': `${depth}px`,
                 '--book-spine-color': spineColor,
+                height: 'var(--card-h)',
+                width: 'min(100%, calc(var(--card-h) * var(--book-aspect) + var(--book-depth)))',
                 transform: bookTransform,
               } as React.CSSProperties}
             >
-              <div className="collectible-cover relative flex aspect-[3/4] overflow-hidden rounded-md border border-black/10 bg-surface-raised shadow-[0_12px_32px_-14px_rgba(0,0,0,0.4)] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:shadow-[0_30px_60px_-22px_rgba(0,0,0,0.55)]">
-                {/* 书脊：左侧稳定外露的窄条，带竖排文字与立体阴影 */}
+              <div className="collectible-cover relative flex h-full w-full overflow-hidden bg-surface-raised shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_12px_32px_-14px_rgba(0,0,0,0.4)] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_30px_60px_-22px_rgba(0,0,0,0.55)]">
+                {/* 书脊：紧贴封面左缘的窄条，与封面共享高度，无缝衔接 */}
                 <div
-                  className="relative w-[12%] shrink-0 overflow-hidden"
+                  className="relative shrink-0 overflow-hidden"
                   style={{
+                    width: 'var(--book-depth)',
                     backgroundColor: spineColor,
                     boxShadow:
                       'inset -5px 0 10px rgba(0,0,0,0.28), inset 2px 0 3px rgba(255,255,255,0.12)',
@@ -155,19 +172,20 @@ export function CollectibleCard({
                   aria-hidden="true"
                 >
                   <span
-                    className="absolute inset-0 flex items-center justify-center text-[8px] font-medium tracking-widest text-white/80"
+                    className="absolute inset-0 flex items-center justify-center text-[9px] font-medium tracking-widest text-white/80"
                     style={{ writingMode: 'vertical-rl' }}
                   >
                     {spineText.slice(0, 7)}
                   </span>
                 </div>
 
-                {/* 封面主图 */}
-                <div className="relative h-full flex-1 overflow-hidden">
+                {/* 封面主图：区域比例与原图一致，object-cover 不产生额外裁切 */}
+                <div className="relative h-full min-w-0 flex-1 overflow-hidden">
                   {url ? (
                     <img
                       src={url}
                       alt={bookName(book)}
+                      onLoad={(event) => handleNaturalSize(event.currentTarget)}
                       className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                       draggable={false}
                     />

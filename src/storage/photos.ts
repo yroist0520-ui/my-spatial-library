@@ -19,12 +19,21 @@ function fileNameToTitle(name: string): string {
   return name.replace(/\.[^.]+$/, '') || '未命名照片'
 }
 
-async function generateThumbnail(file: File): Promise<Blob> {
+interface GeneratedThumbnail {
+  blob: Blob
+  /** 原始图片尺寸：保存原始宽高比，展示时按比例布局，绝不裁切原图 */
+  width: number
+  height: number
+}
+
+async function generateThumbnail(file: File): Promise<GeneratedThumbnail> {
   if (typeof createImageBitmap !== 'function') {
-    return file
+    return { blob: file, width: 0, height: 0 }
   }
 
   const bitmap = await createImageBitmap(file)
+  const width = bitmap.width
+  const height = bitmap.height
   const max = 480
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
@@ -34,19 +43,20 @@ async function generateThumbnail(file: File): Promise<Blob> {
 
   if (!context) {
     bitmap.close()
-    return file
+    return { blob: file, width, height }
   }
 
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
 
-  return new Promise((resolve) => {
+  const blob = await new Promise<Blob>((resolve) => {
     canvas.toBlob(
-      (blob) => resolve(blob ?? file),
+      (result) => resolve(result ?? file),
       'image/webp',
       0.82,
     )
   })
+  return { blob, width, height }
 }
 
 export interface SavedPhoto {
@@ -62,7 +72,7 @@ export async function savePhotoFile(file: File, categoryId: ID | null = null): P
   const thumbnail = await generateThumbnail(file)
 
   await assetStore.put(originalId, file)
-  await assetStore.put(thumbnailId, thumbnail)
+  await assetStore.put(thumbnailId, thumbnail.blob)
 
   const title = fileNameToTitle(file.name)
   const now = new Date().toISOString()
@@ -81,8 +91,8 @@ export async function savePhotoFile(file: File, categoryId: ID | null = null): P
     id: thumbnailId,
     name: `${title} · 缩略图`,
     kind: 'thumbnail',
-    mimeType: thumbnail.type || 'image/webp',
-    size: thumbnail.size,
+    mimeType: thumbnail.blob.type || 'image/webp',
+    size: thumbnail.blob.size,
     storagePath: thumbnailId,
   })
 
@@ -95,6 +105,8 @@ export async function savePhotoFile(file: File, categoryId: ID | null = null): P
     coverAssetId: thumbnailId,
     spineText: title,
     categoryId,
+    width: thumbnail.width || undefined,
+    height: thumbnail.height || undefined,
     uploadedAt: now,
     createdAt: now,
     updatedAt: now,

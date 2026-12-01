@@ -28,6 +28,14 @@ export function bookSpineColor(book: Book): string {
   return book.spineColor ?? '#8a9a82'
 }
 
+/** 原始宽高比（宽/高）；未知时返回 null，由运行时图片加载后回填 */
+export function bookAspect(book: Book): number | null {
+  if (book.width && book.height && book.width > 0 && book.height > 0) {
+    return book.width / book.height
+  }
+  return null
+}
+
 export function migratePhotoBook(book: Book): Book {
   const now = new Date().toISOString()
   return {

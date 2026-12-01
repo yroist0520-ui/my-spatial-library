@@ -2,13 +2,16 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  bookAspect,
   bookName,
+  bookOriginal,
   bookSpineColor,
   bookThickness,
   bookThumbnail,
 } from '../../domain/photoMigration'
 import type { Book } from '../../domain/types'
-import { useAssetUrl } from '../../hooks/useAssetUrl'
+import { preloadAsset, useAssetUrl } from '../../hooks/useAssetUrl'
+import { useLibraryStore } from '../../store/libraryStore'
 
 interface PhotoCarouselProps {
   books: Book[]
@@ -28,55 +31,99 @@ function spineDepth(thickness: number): number {
   return Math.round(14 + (t - 0.12) * 170)
 }
 
+/** 缺省宽高比：元数据缺失时的占位比例，图片加载后立即按真实比例回填 */
+const FALLBACK_ASPECT = 1.25
+
 function PhotoSlide({ book, onOpen }: SlideProps) {
   const coverRef = useRef<HTMLButtonElement>(null)
-  const url = useAssetUrl(bookThumbnail(book))
+  const thumbUrl = useAssetUrl(bookThumbnail(book))
+  const originalUrl = useAssetUrl(bookOriginal(book))
+  const [originalReady, setOriginalReady] = useState(false)
+  const [aspect, setAspect] = useState<number | null>(() => bookAspect(book))
   const depth = spineDepth(bookThickness(book))
   const spineColor = bookSpineColor(book)
   const spineText = book.spineText?.trim() || bookName(book)
   const spineLabel = spineText.slice(0, 6)
+
+  /** 首次加载时从图片真实尺寸回填宽高比，并持久化到藏品数据 */
+  const handleNaturalSize = (img: HTMLImageElement): void => {
+    if (!img.naturalWidth || !img.naturalHeight) return
+    setAspect((current) => current ?? img.naturalWidth / img.naturalHeight)
+    if (!book.width || !book.height) {
+      useLibraryStore.getState().updateBook(book.id, {
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      })
+    }
+  }
+
+  useEffect(() => {
+    setOriginalReady(false)
+  }, [book.id])
+
   const bookVars = {
+    '--book-aspect': String(aspect ?? FALLBACK_ASPECT),
     '--book-depth': `${depth}px`,
     '--book-spine-color': spineColor,
   } as React.CSSProperties
 
   return (
     <div className="photo-slide" style={bookVars}>
-      <button
-        type="button"
-        ref={coverRef}
-        data-photo-id={book.id}
-        aria-label={`查看藏品 ${bookName(book)}`}
-        onClick={() => {
-          if (coverRef.current) {
-            onOpen?.(book, coverRef.current)
-          }
-        }}
-        className="photo-slide-cover group relative block w-full overflow-hidden rounded-2xl border border-black/10 bg-surface-raised shadow-[0_18px_50px_-20px_rgba(0,0,0,0.45)]"
-      >
-        {url ? (
-          <img
-            src={url}
-            alt={bookName(book)}
-            draggable={false}
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <span className="font-display text-3xl text-ink-muted">{bookName(book).slice(0, 2)}</span>
-          </div>
-        )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 p-4 text-left text-sm text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-          {bookName(book)}
-        </span>
-      </button>
-      {/* 书脊侧面：封面旋转时自然露出，颜色/文字随书籍自定义 */}
-      <div className="book3d-spine book3d-spine-left" aria-hidden="true">
-        <span>{spineLabel}</span>
-      </div>
-      <div className="book3d-spine book3d-spine-right" aria-hidden="true">
-        <span>{spineLabel}</span>
+      <div className="photo-slide-book">
+        <button
+          type="button"
+          ref={coverRef}
+          data-photo-id={book.id}
+          aria-label={`查看藏品 ${bookName(book)}`}
+          onClick={() => {
+            if (coverRef.current) {
+              onOpen?.(book, coverRef.current)
+            }
+          }}
+          className="photo-slide-cover group relative block overflow-hidden bg-surface-raised shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08),0_18px_50px_-20px_rgba(0,0,0,0.45)]"
+        >
+          {/* 缩略图作为低清占位，快速撑出真实比例 */}
+          {thumbUrl ? (
+            <img
+              src={thumbUrl}
+              alt={bookName(book)}
+              draggable={false}
+              onLoad={(event) => handleNaturalSize(event.currentTarget)}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : null}
+          {/* 高清原图：加载完成后淡入替换占位图，绝不放大低清缩略图 */}
+          {originalUrl ? (
+            <img
+              src={originalUrl}
+              alt={bookName(book)}
+              draggable={false}
+              onLoad={(event) => {
+                handleNaturalSize(event.currentTarget)
+                setOriginalReady(true)
+              }}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ease-out ${
+                originalReady ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          ) : null}
+          {!originalUrl && !thumbUrl ? (
+            <div className="flex h-full w-full items-center justify-center">
+              <span className="font-display text-3xl text-ink-muted">{bookName(book).slice(0, 2)}</span>
+            </div>
+          ) : null}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 p-4 text-left text-sm text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+            {bookName(book)}
+          </span>
+        </button>
+        {/* 书脊侧面：封面旋转时自然露出，颜色/文字随书籍自定义 */}
+        <div className="book3d-spine book3d-spine-left" aria-hidden="true">
+          <span>{spineLabel}</span>
+        </div>
+        <div className="book3d-spine book3d-spine-right" aria-hidden="true">
+          <span>{spineLabel}</span>
+        </div>
       </div>
     </div>
   )
@@ -182,6 +229,15 @@ export function PhotoCarousel({ books, onOpen, trackKey = 'all' }: PhotoCarousel
       window.removeEventListener('resize', update)
     }
   }, [emblaApi, updateSlidePositions])
+
+  // 预加载相邻候选图的高清原图：切换时立即可见，不重复下载（Blob 有模块级缓存）
+  useEffect(() => {
+    if (books.length === 0) return
+    const prev = books[(selected - 1 + books.length) % books.length]
+    const next = books[(selected + 1) % books.length]
+    preloadAsset(bookOriginal(prev))
+    preloadAsset(bookOriginal(next))
+  }, [books, selected])
 
   useEffect(() => {
     emblaApi?.scrollTo(0, true)

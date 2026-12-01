@@ -78,12 +78,13 @@
   /*
    * 2D 书籍立体组件：封面为 z=0 平面，书脊侧面沿 z 轴向后延伸，
    * 封面旋转时书脊自然露出（几何推导保证正面朝外、文字不镜像）。
+   * 与封面重叠 0.5px 消除白色缝隙；顶底完全对齐共享高度。
    * 亮度/透明度由外层按滑动位置写入 CSS 变量。
    */
   .book3d-spine {
     position: absolute;
-    top: 1%;
-    bottom: 1%;
+    top: 0;
+    bottom: 0;
     width: var(--book-depth, 20px);
     overflow: hidden;
     backface-visibility: hidden;
@@ -106,34 +107,34 @@
     white-space: nowrap;
   }
 
-  /* 左侧面：贴着封面左缘向后延伸，正面朝左（旋转右缘向后时可见） */
+  /* 左侧面：贴着封面左缘向后延伸，正面朝左（旋转右缘向后时可见）；0.5px 压边防缝隙 */
   .book3d-spine-left {
-    left: calc(var(--book-depth, 20px) * -1);
+    left: calc(var(--book-depth, 20px) * -1 + 0.5px);
     transform-origin: right center;
     transform: rotateY(-90deg);
-    border-radius: 4px 0 0 4px;
   }
 
   /* 右侧面：贴着封面右缘向后延伸，正面朝右（旋转左缘向后时可见） */
   .book3d-spine-right {
-    right: calc(var(--book-depth, 20px) * -1);
+    right: calc(var(--book-depth, 20px) * -1 + 0.5px);
     transform-origin: left center;
     transform: rotateY(90deg);
-    border-radius: 0 4px 4px 0;
   }
 
   /* 横向图片浏览轨道 */
   .photo-carousel {
     --slide-size: 72%;
     --slide-gap: 14px;
+    /* 统一展示高度：封面宽度按原始宽高比动态计算，不裁切不拉伸 */
+    --slide-h: clamp(300px, 46vh, 440px);
   }
 
   @media (min-width: 640px) {
-    .photo-carousel { --slide-size: 48%; --slide-gap: 20px; }
+    .photo-carousel { --slide-size: 48%; --slide-gap: 20px; --slide-h: clamp(360px, 50vh, 500px); }
   }
 
   @media (min-width: 1024px) {
-    .photo-carousel { --slide-size: 34%; --slide-gap: 26px; }
+    .photo-carousel { --slide-size: 34%; --slide-gap: 26px; --slide-h: clamp(400px, 56vh, 560px); }
   }
 
   @media (min-width: 1440px) {
@@ -151,6 +152,7 @@
 
   .photo-carousel-container {
     display: flex;
+    align-items: center;
     touch-action: pan-y pinch-zoom;
     margin-left: calc(var(--slide-gap) * -1);
     /* 3D 链路：让视口的 perspective 逐层传播到书体与书脊面 */
@@ -176,6 +178,14 @@
 
   .photo-slide {
     width: 100%;
+  }
+
+  /* 书体：宽度按原始宽高比动态计算，aspect-ratio 推出高度，图片永不变形 */
+  .photo-slide-book {
+    position: relative;
+    width: min(100%, calc(var(--slide-h) * var(--book-aspect, 1.25)));
+    aspect-ratio: var(--book-aspect, 1.25);
+    margin: 0 auto;
     transform:
       translateZ(calc(var(--slide-offset, 0) * -110px))
       rotateY(calc(var(--slide-offset, 0) * var(--tilt-angle)))
@@ -192,12 +202,9 @@
   }
 
   .photo-slide-cover {
-    aspect-ratio: 4 / 5;
+    width: 100%;
+    height: 100%;
     cursor: pointer;
-  }
-
-  @media (min-width: 1024px) {
-    .photo-slide-cover { aspect-ratio: 4 / 3; }
   }
 
   .photo-carousel-nav {
@@ -268,6 +275,20 @@
   /* 收藏区底部细线：轻量收束，不用书架隐喻 */
   .collectible-rail {
     position: relative;
+    /* 统一书籍展示高度：封面宽度按原始宽高比动态计算 */
+    --card-h: clamp(210px, 24vw, 300px);
+  }
+
+  @media (max-width: 640px) {
+    .collectible-rail { --card-h: clamp(220px, 40vw, 320px); }
+  }
+
+  /* 3D 书体容器：宽度由内容（书脊 + 按比例的封面）决定 */
+  .collectible-book {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+    transform-style: preserve-3d;
   }
 
   .collectible-rail::after {

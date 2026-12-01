@@ -30,23 +30,45 @@ function DetailImage({ book }: { book: Book }) {
   const originalUrl = useAssetUrl(bookOriginal(book))
   const [originalReady, setOriginalReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [zoom, setZoom] = useState(false)
+  const [zoomOrigin, setZoomOrigin] = useState('50% 50%')
 
   useEffect(() => {
     setOriginalReady(false)
     setFailed(false)
+    setZoom(false)
   }, [book.id])
+
+  /** 双击在指针位置放大查看高清细节；再次双击恢复 */
+  const handleDoubleClick = (event: React.MouseEvent): void => {
+    if (!zoom) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const x = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * 100 : 50
+      const y = rect.height > 0 ? ((event.clientY - rect.top) / rect.height) * 100 : 50
+      setZoomOrigin(`${x}% ${y}%`)
+    }
+    setZoom((current) => !current)
+  }
 
   return (
     <div
-      className="relative mx-auto flex w-full max-w-[520px] items-center justify-center overflow-hidden rounded-lg bg-black/30 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)]"
+      className="relative mx-auto flex w-full max-w-[700px] items-center justify-center overflow-hidden bg-black/30 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)]"
+      onDoubleClick={handleDoubleClick}
     >
       {/* 用缩略图撑出原始宽高比，避免固定比例造成留白 */}
-      <div className="relative">
+      <div
+        className="relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        style={{
+          transform: zoom ? 'scale(2.2)' : 'scale(1)',
+          transformOrigin: zoomOrigin,
+          cursor: zoom ? 'zoom-out' : 'zoom-in',
+        }}
+      >
         {thumbUrl ? (
           <img
             src={thumbUrl}
             alt={bookName(book)}
-            className="block max-h-[64vh] w-full object-contain"
+            className="block max-h-[72vh] w-full object-contain"
             draggable={false}
           />
         ) : (
@@ -61,7 +83,7 @@ function DetailImage({ book }: { book: Book }) {
             aria-hidden="true"
             onLoad={() => setOriginalReady(true)}
             onError={() => setFailed(true)}
-            className={`absolute inset-0 block max-h-[64vh] h-full w-full object-contain transition-opacity duration-500 ease-out ${
+            className={`absolute inset-0 block max-h-[72vh] h-full w-full object-contain transition-opacity duration-500 ease-out ${
               originalReady ? 'opacity-100' : 'opacity-0'
             }`}
             draggable={false}

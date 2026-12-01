@@ -74,32 +74,39 @@ const demoCategories = [
   { name: '城市漫游', description: '街头巷尾的记忆', color: '#8a7aa8' },
 ]
 
-/** 生成一张正方形缩略图，用于 2D 网格与详情预览 */
-async function makeThumbnail(blob: Blob): Promise<Blob> {
+interface GeneratedThumb {
+  blob: Blob
+  width: number
+  height: number
+}
+
+/** 生成一张保持原始宽高比的缩略图（长边 512），绝不裁切 */
+async function makeThumbnail(blob: Blob): Promise<GeneratedThumb> {
   if (typeof createImageBitmap !== 'function') {
-    return blob
+    return { blob, width: 0, height: 0 }
   }
   try {
     const bitmap = await createImageBitmap(blob)
-    const size = 512
+    const width = bitmap.width
+    const height = bitmap.height
+    const max = 512
+    const scale = Math.min(1, max / Math.max(width, height))
     const canvas = document.createElement('canvas')
-    canvas.width = size
-    canvas.height = size
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
     const context = canvas.getContext('2d')
     if (!context) {
       bitmap.close()
-      return blob
+      return { blob, width, height }
     }
-    const scale = Math.max(size / bitmap.width, size / bitmap.height)
-    const width = bitmap.width * scale
-    const height = bitmap.height * scale
-    context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height)
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
-    return await new Promise<Blob>((resolve) => {
-      canvas.toBlob((result) => resolve(result ?? blob), 'image/jpeg', 0.82)
+    const result = await new Promise<GeneratedThumb>((resolve) => {
+      canvas.toBlob((thumb) => resolve({ blob: thumb ?? blob, width, height }), 'image/jpeg', 0.82)
     })
+    return result
   } catch {
-    return blob
+    return { blob, width: 0, height: 0 }
   }
 }
 
@@ -168,29 +175,28 @@ export async function seedDemoData(): Promise<void> {
         const assetId = `demo-asset-${index + 1}`
         const thumbnailId = `demo-thumb-${index + 1}`
         await assetStore.put(assetId, original)
-        await assetStore.put(thumbnailId, thumbnail)
+        await assetStore.put(thumbnailId, thumbnail.blob)
 
         const now = new Date().toISOString()
-        useLibraryStore.getState().addAsset(
-          createAsset({
-            id: assetId,
-            name: photo.title,
-            kind: 'photo',
-            mimeType: original.type || 'image/jpeg',
-            size: original.size,
-            storagePath: `demo/${photo.file}`,
-            thumbnailPath: `demo/thumb-${index + 1}.jpg`,
-            category: '示例照片',
-            createdAt: now,
-          }),
-        )
+        const assetRecord = createAsset({
+          id: assetId,
+          name: photo.title,
+          kind: 'photo',
+          mimeType: original.type || 'image/jpeg',
+          size: original.size,
+          storagePath: `demo/${photo.file}`,
+          thumbnailPath: `demo/thumb-${index + 1}.jpg`,
+          category: '示例照片',
+          createdAt: now,
+        })
+        useLibraryStore.getState().addAsset(assetRecord)
         useLibraryStore.getState().addAsset(
           createAsset({
             id: thumbnailId,
             name: `${photo.title} · 缩略图`,
             kind: 'thumbnail',
             mimeType: 'image/jpeg',
-            size: thumbnail.size,
+            size: thumbnail.blob.size,
             storagePath: `demo/thumb-${index + 1}.jpg`,
             category: '示例照片',
             createdAt: now,
@@ -213,6 +219,8 @@ export async function seedDemoData(): Promise<void> {
           categoryId: categories[photo.category]?.id ?? null,
           featured: index < 2,
           tags: ['示例', '旅行'],
+          width: thumbnail.width || undefined,
+          height: thumbnail.height || undefined,
           createdAt: now,
           updatedAt: now,
         })

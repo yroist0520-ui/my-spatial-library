@@ -19,6 +19,8 @@ export function createBook(input: Partial<Book> & Pick<Book, 'title'>): Book {
     spineColor: input.spineColor ?? '#8a9a82',
     thickness: input.thickness ?? 0.16,
     tilt: input.tilt ?? 0,
+    width: input.width,
+    height: input.height,
     uploadedAt: input.uploadedAt ?? now,
     author: input.author ?? null,
     coverAssetId: input.coverAssetId ?? null,
