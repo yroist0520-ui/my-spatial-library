@@ -162,75 +162,73 @@ export async function seedDemoData(): Promise<void> {
 
     const books: Book[] = []
 
-    // 并行下载所有照片（大文件串行会拖慢首屏），再统一入库。
-    const loaded = await Promise.all(
-      demoPhotos.map(async (photo) => {
+    // 串行下载并逐张入库：避免并发请求被 CDN 限制，且每张成功后立即可见。
+    // 单张失败只跳过该张，不中断整个收藏填充。
+    for (const [index, photo] of demoPhotos.entries()) {
+      try {
         // 相对路径：兼容 GitHub Pages 子路径（/my-spatial-library/）与根路径部署
         const response = await fetch(`${import.meta.env.BASE_URL}samples/${photo.file}`)
         if (!response.ok) {
-          throw new Error(`无法加载示例照片 ${photo.file}`)
+          continue
         }
         const original = await response.blob()
         const thumbnail = await makeThumbnail(original)
-        return { original, thumbnail }
-      }),
-    )
+        const assetId = `demo-asset-${index + 1}`
+        const thumbnailId = `demo-thumb-${index + 1}`
+        await assetStore.put(assetId, original)
+        await assetStore.put(thumbnailId, thumbnail)
 
-    for (const [index, photo] of demoPhotos.entries()) {
-      const { original, thumbnail } = loaded[index]
-      const assetId = `demo-asset-${index + 1}`
-      const thumbnailId = `demo-thumb-${index + 1}`
-      await assetStore.put(assetId, original)
-      await assetStore.put(thumbnailId, thumbnail)
+        const now = new Date().toISOString()
+        useLibraryStore.getState().addAsset(
+          createAsset({
+            id: assetId,
+            name: photo.title,
+            kind: 'photo',
+            mimeType: original.type || 'image/jpeg',
+            size: original.size,
+            storagePath: `demo/${photo.file}`,
+            thumbnailPath: `demo/thumb-${index + 1}.jpg`,
+            category: '示例照片',
+            createdAt: now,
+          }),
+        )
+        useLibraryStore.getState().addAsset(
+          createAsset({
+            id: thumbnailId,
+            name: `${photo.title} · 缩略图`,
+            kind: 'thumbnail',
+            mimeType: 'image/jpeg',
+            size: thumbnail.size,
+            storagePath: `demo/thumb-${index + 1}.jpg`,
+            category: '示例照片',
+            createdAt: now,
+          }),
+        )
 
-      const now = new Date().toISOString()
-      useLibraryStore.getState().addAsset(
-        createAsset({
-          id: assetId,
+        const book = createBook({
+          id: `demo-book-${index + 1}`,
+          title: photo.title,
           name: photo.title,
-          kind: 'photo',
-          mimeType: original.type || 'image/jpeg',
-          size: original.size,
-          storagePath: `demo/${photo.file}`,
-          thumbnailPath: `demo/thumb-${index + 1}.jpg`,
-          category: '示例照片',
+          description: photo.description,
+          note: photo.description,
+          originalAssetId: assetId,
+          coverAssetId: assetId,
+          thumbnailAssetId: thumbnailId,
+          spineText: photo.title.split(' · ')[1] ?? photo.title,
+          spineColor: photo.spineColor,
+          thickness: photo.thickness,
+          tilt: photo.tilt,
+          categoryId: categories[photo.category]?.id ?? null,
+          featured: index < 2,
+          tags: ['示例', '旅行'],
           createdAt: now,
-        }),
-      )
-      useLibraryStore.getState().addAsset(
-        createAsset({
-          id: thumbnailId,
-          name: `${photo.title} · 缩略图`,
-          kind: 'thumbnail',
-          mimeType: 'image/jpeg',
-          size: thumbnail.size,
-          storagePath: `demo/thumb-${index + 1}.jpg`,
-          category: '示例照片',
-          createdAt: now,
-        }),
-      )
-
-      const book = createBook({
-        id: `demo-book-${index + 1}`,
-        title: photo.title,
-        name: photo.title,
-        description: photo.description,
-        note: photo.description,
-        originalAssetId: assetId,
-        coverAssetId: assetId,
-        thumbnailAssetId: thumbnailId,
-        spineText: photo.title.split(' · ')[1] ?? photo.title,
-        spineColor: photo.spineColor,
-        thickness: photo.thickness,
-        tilt: photo.tilt,
-        categoryId: categories[photo.category]?.id ?? null,
-        featured: index < 2,
-        tags: ['示例', '旅行'],
-        createdAt: now,
-        updatedAt: now,
-      })
-      books.push(book)
-      useLibraryStore.getState().addBook(book)
+          updatedAt: now,
+        })
+        books.push(book)
+        useLibraryStore.getState().addBook(book)
+      } catch {
+        continue
+      }
     }
 
     for (const [index, book] of books.entries()) {
