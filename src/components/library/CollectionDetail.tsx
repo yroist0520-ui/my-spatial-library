@@ -52,7 +52,7 @@ function DetailImage({ book }: { book: Book }) {
 
   return (
     <div
-      className="relative mx-auto flex w-full max-w-[700px] items-center justify-center overflow-hidden bg-black/30 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)]"
+      className="relative mx-auto flex w-full max-w-[760px] items-center justify-center overflow-hidden bg-black/30 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)]"
       onDoubleClick={handleDoubleClick}
     >
       {/* 用缩略图撑出原始宽高比，避免固定比例造成留白 */}
@@ -117,6 +117,7 @@ export function CollectionDetail({
   const [phase, setPhase] = useState<Phase>('entering')
   const coverRef = useRef<HTMLDivElement>(null)
   const originRectRef = useRef<DOMRect | null>(null)
+  const originTiltRef = useRef(0)
   const touchStart = useRef<number | null>(null)
   const themeId = useLibraryStore((state) => state.themeId)
   const theme = getTheme(themeId)
@@ -124,16 +125,25 @@ export function CollectionDetail({
   const book = books[index] ?? null
   const mounted = Boolean(book)
 
-  // 首次打开：记录入口卡片位置，双帧后触发 FLIP 到中心
+  /** 读取陈列页写在该专辑上的转角，让放大动画带着原来的朝向一起转正 */
+  const readTilt = useCallback((element: HTMLElement | null): number => {
+    if (!element) return 0
+    const raw = getComputedStyle(element).getPropertyValue('--shelf-angle').trim()
+    const value = Number.parseFloat(raw)
+    return Number.isFinite(value) ? value : 0
+  }, [])
+
+  // 首次打开：记录入口卡片位置与朝向，双帧后触发 FLIP 到中心
   useLayoutEffect(() => {
     if (!mounted) return
     originRectRef.current = origin?.getBoundingClientRect() ?? null
+    originTiltRef.current = readTilt(origin)
     setPhase('entering')
     const first = requestAnimationFrame(() => {
       requestAnimationFrame(() => setPhase('open'))
     })
     return () => cancelAnimationFrame(first)
-  }, [mounted, origin])
+  }, [mounted, origin, readTilt])
 
   // 相邻原图预加载
   useEffect(() => {
@@ -157,8 +167,9 @@ export function CollectionDetail({
     const currentCard = document.querySelector<HTMLElement>(`[data-photo-id="${book?.id ?? ''}"]`)
     const target = currentCard ?? origin
     originRectRef.current = target?.getBoundingClientRect() ?? null
+    originTiltRef.current = readTilt(target)
     setPhase('leaving')
-  }, [book, origin])
+  }, [book, origin, readTilt])
 
   // 关闭动画结束后卸载详情。onClose 可能是 inline 函数，用 ref 固定避免 timer 反复重置。
   const onCloseRef = useRef(onClose)
@@ -190,7 +201,8 @@ export function CollectionDetail({
       const dy = source.top + source.height / 2 - (target.top + target.height / 2)
       const scale = Math.min(source.width / target.width, source.height / target.height)
       flipStyle = {
-        transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+        // 带上陈列时的转角：封面从原来的朝向转正，同时连续放大
+        transform: `perspective(1400px) translate(${dx}px, ${dy}px) scale(${scale}) rotateY(${originTiltRef.current.toFixed(2)}deg)`,
         opacity: phase === 'entering' ? 0.75 : 0.5,
       }
     }
@@ -207,7 +219,11 @@ export function CollectionDetail({
       role="dialog"
       aria-modal="true"
       aria-label={`藏品详情 ${bookName(book)}`}
-      style={{ background: theme.dark ? 'rgb(14 15 18 / 0.95)' : 'rgb(20 21 24 / 0.94)' }}
+      style={{
+        background: theme.dark ? 'rgb(14 15 18 / 0.95)' : 'rgb(20 21 24 / 0.94)',
+        opacity: phase === 'leaving' ? 0 : 1,
+        transition: 'opacity 380ms ease',
+      }}
       onTouchStart={(event) => {
         touchStart.current = event.touches[0]?.clientX ?? null
       }}
@@ -257,13 +273,15 @@ export function CollectionDetail({
         <div className="flex justify-center">
           <div
             ref={coverRef}
-            className="detail-cover relative w-full max-w-[460px] origin-center"
+            className="detail-cover relative w-full max-w-[540px] origin-center"
             style={{
               ...flipStyle,
               transition:
                 phase === 'open'
                   ? 'transform 620ms cubic-bezier(0.22,1,0.36,1), opacity 420ms ease'
-                  : 'none',
+                  : phase === 'leaving'
+                    ? 'transform 420ms cubic-bezier(0.32,0,0.28,1), opacity 300ms ease'
+                    : 'none',
             }}
           >
             <AnimatePresence mode="wait">

@@ -16,12 +16,12 @@ export default {
         'detail-bg': 'rgb(var(--color-detail-bg) / <alpha-value>)',
       },
       fontFamily: {
-        // 中英混排：西文 Inter，中文宋体
+        // 中英混排：西文 Cormorant Garamond，中文思源宋体
         sans: ['var(--font-stack)'],
         display: ['var(--font-stack)'],
         // 纯中文宋体（标题/正文强调）
         cn: ['var(--font-cn)'],
-        serif: ['var(--font-cn)'],
+        serif: ['var(--font-stack)'],
         // 纯英文与数字（品牌标识、计数）
         latin: ['var(--font-en)'],
       },

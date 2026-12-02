@@ -208,10 +208,10 @@ export function LibraryPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="note-label">YOUR COLLECTION</p>
-          <h2 className="title-cn mt-2 text-4xl sm:text-5xl">藏书</h2>
+          <p className="note-label">THE COLLECTION</p>
+          <h2 className="title-cn mt-2 text-4xl sm:text-5xl">收藏馆</h2>
           <p className="mt-2 max-w-xl text-sm leading-7 text-ink-muted">
-            {displayBooks.length} 张专辑，横向陈列在你的收藏墙上。
+            {displayBooks.length} 张专辑，像黑胶唱片一样竖立在收藏墙上，沿水平方向展开。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -327,8 +327,8 @@ export function LibraryPage() {
               : categories.find((item) => item.id === categoryFilter)?.name ?? '分类'}
             · {filteredBooks.length} 张专辑
           </span>
-          <span className="label-mixed font-normal tracking-[0.06em] text-ink-muted/80">
-            滑动浏览 · 长按可排序 · 点击查看详情
+          <span className="hidden font-normal tracking-[0.06em] text-ink-muted/80 sm:inline label-mixed">
+            左右拖动浏览 · 长按可排序 · 点击查看详情
           </span>
         </p>
 
@@ -370,12 +370,25 @@ export function LibraryPage() {
             />
           </div>
         ) : (
-          <AlbumShelf
-            key={`${categoryFilter}-${sortBy}-${search}`}
-            books={filteredBooks}
-            onOpen={openDetail}
-            onMoveTo={handleMoveTo}
-          />
+          <>
+            <AlbumShelf
+              key={`${categoryFilter}-${sortBy}-${search}`}
+              books={filteredBooks}
+              onOpen={openDetail}
+              onMoveTo={handleMoveTo}
+            />
+            {/* 陈列收束线：像画册的页码脚注，给整排专辑一个结束的位置 */}
+            <div className="mt-2 flex items-center gap-4 px-1">
+              <span className="h-px flex-1 bg-line" />
+              <span className="note-label whitespace-nowrap">
+                <span className="count-num text-[13px] tracking-[0.12em]">
+                  {String(filteredBooks.length).padStart(2, '0')}
+                </span>
+                <span className="ml-2">Albums</span>
+              </span>
+              <span className="h-px flex-1 bg-line" />
+            </div>
+          </>
         )}
       </div>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   bookAspect,
   bookName,
@@ -21,37 +21,62 @@ interface AlbumShelfProps {
 
 interface SleeveProps {
   book: Book
-  index: number
   onOpen: (book: Book, coverElement: HTMLElement) => void
   onPointerDownAlbum: (
     event: React.PointerEvent<HTMLButtonElement>,
     book: Book,
     index: number,
   ) => void
+  focused: boolean
   dragging: boolean
 }
 
 /** 缺省宽高比：元数据缺失时的占位比例，图片加载后立即按真实比例回填 */
 const FALLBACK_ASPECT = 0.75
 
-/** 由书籍厚度参数换算 3D 书脊深度（px），与首页轮播保持一致 */
+/** 由藏品厚度参数换算封套侧厚（px），与浏览页保持同一套装帧语言 */
 function spineDepth(thickness: number): number {
   const t = Math.max(0.12, Math.min(0.26, thickness))
-  return Math.round(12 + (t - 0.12) * 150)
+  return Math.round(13 + (t - 0.12) * 96)
 }
 
 /**
- * 单本专辑：正面封面 + 左侧书脊 + 3D 侧面厚度。
- * 高度统一、宽度按图片原始宽高比动态计算——壁纸保竖版、横图保横版、方图保方图，
- * 绝不裁切拉伸。封面与书脊共处一个平面容器，天然无缝无白缝。
+ * 按视口宽度给出一组陈列参数。
+ * 只改变透视距离、转角上限与后退步长，不改变「连续排开的黑胶墙」这套设计语言。
  */
-function AlbumSleeve({
-  book,
-  index,
-  onOpen,
-  onPointerDownAlbum,
-  dragging,
-}: SleeveProps) {
+interface ShelfTuning {
+  tilt: number
+  depth: number
+  perspective: number
+  scaleStep: number
+  /** 角度随屏幕位置变化的陡度：窄屏更陡，保证同屏少量专辑也有明显朝向差异 */
+  gain: number
+}
+
+function tuningFor(width: number): ShelfTuning {
+  if (width < 640) {
+    return { tilt: 42, depth: 62, perspective: 760, scaleStep: 0.02, gain: 1.15 }
+  }
+  if (width < 1024) {
+    return { tilt: 45, depth: 46, perspective: 1200, scaleStep: 0.018, gain: 1.45 }
+  }
+  return { tilt: 46, depth: 52, perspective: 1400, scaleStep: 0.018, gain: 1.05 }
+}
+
+/** 每张专辑固定的微小姿态差：让相邻封套的朝向不完全相同，像被人手一张张摆上去 */
+function microAngle(seed: string): number {
+  let hash = 0
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) % 100003
+  }
+  return ((hash % 1000) / 1000 - 0.5) * 11
+}
+
+/**
+ * 单张专辑：正面封面 + 书脊条 + 左右侧厚 + 顶部纸边，共用一个 3D 变换根。
+ * 高度统一、宽度按图片原始宽高比动态计算——竖版保竖、横版保横，绝不裁切拉伸。
+ */
+function AlbumSleeve({ book, onOpen, onPointerDownAlbum, focused, dragging }: SleeveProps) {
   const coverRef = useRef<HTMLButtonElement>(null)
   const thumbUrl = useAssetUrl(bookThumbnail(book))
   const originalUrl = useAssetUrl(bookOriginal(book))
@@ -83,26 +108,21 @@ function AlbumSleeve({
     '--book-aspect': String(aspect ?? FALLBACK_ASPECT),
     '--book-depth': `${depth}px`,
     '--book-spine-color': spineColor,
-    // 用户自定义的倾斜角度，作为静态微差叠加在陈列角度之上
-    '--book-tilt': `${(bookTilt(book) * 18).toFixed(2)}deg`,
+    // 用户自定义的倾斜，作为静态偏置叠加在陈列角度之上
+    '--book-tilt': `${(bookTilt(book) * 16).toFixed(2)}deg`,
   } as React.CSSProperties
 
   return (
-    <div
-      className="album-slot"
-      data-book-id={book.id}
-      style={{
-        animationDelay: `${Math.min(index, 10) * 45}ms`,
-        opacity: dragging ? 0.9 : undefined,
-      }}
-    >
+    <div className="album-slot" data-book-id={book.id} style={sleeveVars}>
       <button
         type="button"
         ref={coverRef}
-        className={`album-sleeve${dragging ? ' album-sleeve-dragging' : ''}`}
-        style={sleeveVars}
+        data-photo-id={book.id}
+        data-focused={focused ? 'true' : undefined}
+        data-dragging={dragging ? 'true' : undefined}
+        className="album-sleeve"
         aria-label={`打开藏品 ${bookName(book)}`}
-        onPointerDown={(event) => onPointerDownAlbum(event, book, index)}
+        onPointerDown={(event) => onPointerDownAlbum(event, book, 0)}
         onClick={() => {
           if (coverRef.current) {
             onOpen(book, coverRef.current)
@@ -140,6 +160,7 @@ function AlbumSleeve({
                 }`}
               />
             ) : null}
+            <span className="album-sheen" aria-hidden="true" />
             {!originalUrl && !thumbUrl ? (
               <span className="album-placeholder">
                 <span className="font-display text-xl">{bookName(book).slice(0, 2)}</span>
@@ -148,13 +169,10 @@ function AlbumSleeve({
           </span>
         </span>
 
-        {/* 3D 侧面：封面随陈列角度转动时自然露出厚度 */}
-        <span className="book3d-spine book3d-spine-left" aria-hidden="true">
-          <span>{spineLabel}</span>
-        </span>
-        <span className="book3d-spine book3d-spine-right" aria-hidden="true">
-          <span>{spineLabel}</span>
-        </span>
+        {/* 封套侧厚：与封面共用同一变换根，转动时自然露出纸盒的厚度 */}
+        <span className="sleeve-edge sleeve-edge-left" aria-hidden="true" />
+        <span className="sleeve-edge sleeve-edge-right" aria-hidden="true" />
+        <span className="sleeve-edge sleeve-edge-top" aria-hidden="true" />
       </button>
 
       <p className="album-caption" title={bookName(book)}>
@@ -164,17 +182,31 @@ function AlbumSleeve({
   )
 }
 
+interface SlotMetric {
+  el: HTMLElement
+  bookId: string
+  center: number
+  width: number
+  micro: number
+}
+
 /**
- * 专辑陈列墙：藏品沿水平方向连续排布，像一整排竖立的黑胶封套。
- * - 横向滚动 + scroll-snap 吸附，手指滑动、滚轮、拖动均可浏览
- * - 越靠近陈列中心的专辑越正面、越靠边转得越多，形成向中心收拢的空间层次
- * - 长按（或鼠标按住）可拖动专辑调整顺序，松手平滑吸附
+ * 收藏馆专辑陈列墙：一整排竖立、朝向各异的黑胶封套。
+ * - 每张专辑按「与陈列中心的距离」计算自己的转角：左侧向一侧转、右侧向另一侧转，
+ *   中央也保留微小角度，形成连续的纵深队列，而不是一排平面卡片
+ * - 越靠外越向纵深后退、略微缩小，封面与侧厚的关系始终成立
+ * - 横向滚动（手指滑动 / 触控板 / 滚轮）+ 长按拖动排序
  */
 export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
   const trackRef = useRef<HTMLDivElement>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
   const draggingRef = useRef(false)
   const suppressClickRef = useRef(false)
+  const metricsRef = useRef<SlotMetric[]>([])
+  const tuningRef = useRef<ShelfTuning>(tuningFor(1024))
+  const frameRef = useRef(0)
+  const focusTimerRef = useRef(0)
   const dragState = useRef<{
     id: string
     index: number
@@ -185,39 +217,82 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
     timer: number | null
   } | null>(null)
 
-  /** 逐帧计算每本专辑相对陈列中心的偏移，写入 CSS 变量驱动立体姿态 */
-  const updateOffsets = useCallback((): void => {
+  /** 逐帧把「相对陈列中心的距离」换算成转角 / 纵深 / 缩放，写入每张专辑 */
+  const applyPlacement = useCallback((): void => {
+    const track = trackRef.current
+    if (!track || metricsRef.current.length === 0) return
+    const tuning = tuningRef.current
+    const centerX = track.scrollLeft + track.clientWidth / 2
+    // 以「半个视口」为归一化尺度：不同屏宽下同一屏幕位置得到相同的姿态，
+    // 同屏专辑数量变化时空间语言也保持一致。
+    const span = Math.max(1, track.clientWidth * (track.clientWidth < 640 ? 0.42 : 0.34))
+    for (const metric of metricsRef.current) {
+      const raw = (metric.center - centerX) / span
+      const u = Math.max(-2.4, Math.min(2.4, raw))
+      const abs = Math.abs(u)
+      // tanh 让中心附近的变化细腻，远端平滑收束，不会突然拧到底
+      const angle = Math.tanh(u * tuning.gain) * tuning.tilt + metric.micro
+      const z = -Math.min(abs, 2.4) * tuning.depth
+      const scale = 1 - Math.min(abs, 2.4) * tuning.scaleStep
+      const dim = 1 - Math.min(abs, 2.2) * 0.075
+      metric.el.style.setProperty('--shelf-angle', `${angle.toFixed(2)}deg`)
+      metric.el.style.setProperty('--shelf-z', `${z.toFixed(2)}px`)
+      metric.el.style.setProperty('--shelf-scale', scale.toFixed(4))
+      metric.el.style.setProperty('--shelf-dim', dim.toFixed(3))
+      metric.el.style.setProperty('--shelf-caption', Math.max(0, 1 - abs * 0.46).toFixed(3))
+      // 侧光：转角越大，封套表面的掠射高光越强，强化「这是一块立起来的板」的读感
+      metric.el.style.setProperty('--shelf-sheen', (0.08 + Math.min(abs, 2.2) * 0.13).toFixed(3))
+      metric.el.style.zIndex = String(240 - Math.round(abs * 22))
+    }
+  }, [])
+
+  const schedulePlacement = useCallback((): void => {
+    if (frameRef.current) return
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0
+      applyPlacement()
+    })
+  }, [applyPlacement])
+
+  /** 缓存每张专辑在轨道内容中的中心位置：滚动时只读 scrollLeft，不再逐张测量 */
+  const measure = useCallback((): void => {
     const track = trackRef.current
     if (!track) return
-    const rect = track.getBoundingClientRect()
-    const center = rect.left + rect.width / 2
-    const gap = Number.parseFloat(getComputedStyle(track).columnGap || '0') || 0
-    const slots = track.querySelectorAll<HTMLElement>('.album-slot')
-    slots.forEach((slot) => {
-      const slotRect = slot.getBoundingClientRect()
-      const step = (slotRect.width || 1) + gap
-      const offset = Math.max(-2.2, Math.min(2.2, (slotRect.left + slotRect.width / 2 - center) / step))
-      const depth = Math.min(Math.abs(offset), 2)
-      slot.style.setProperty('--shelf-offset', offset.toFixed(4))
-      slot.style.setProperty('--shelf-scale', (1 - depth * 0.045).toFixed(4))
-      slot.style.setProperty('--shelf-dim', (1 - depth * 0.16).toFixed(4))
-    })
-  }, [])
+    tuningRef.current = tuningFor(window.innerWidth)
+    track.style.setProperty('--shelf-perspective', `${tuningRef.current.perspective}px`)
+    const slots = Array.from(track.querySelectorAll<HTMLElement>('.album-slot'))
+    metricsRef.current = slots.map((el) => ({
+      el,
+      bookId: el.dataset.bookId ?? '',
+      center: el.offsetLeft + el.offsetWidth / 2,
+      width: Math.max(1, el.offsetWidth),
+      micro: microAngle(el.dataset.bookId ?? ''),
+    }))
+    applyPlacement()
+  }, [applyPlacement])
+
+  useLayoutEffect(() => {
+    measure()
+    const track = trackRef.current
+    if (!track) return
+    const observer =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(() => measure()) : null
+    observer?.observe(track)
+    const onResize = (): void => measure()
+    window.addEventListener('resize', onResize)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', onResize)
+    }
+  }, [measure, books])
 
   useEffect(() => {
     const track = trackRef.current
     if (!track) return
-    updateOffsets()
-    const onScroll = (): void => updateOffsets()
+    const onScroll = (): void => schedulePlacement()
     track.addEventListener('scroll', onScroll, { passive: true })
-    const observer =
-      typeof ResizeObserver === 'function' ? new ResizeObserver(() => updateOffsets()) : null
-    observer?.observe(track)
-    return () => {
-      track.removeEventListener('scroll', onScroll)
-      observer?.disconnect()
-    }
-  }, [updateOffsets, books.length])
+    return () => track.removeEventListener('scroll', onScroll)
+  }, [schedulePlacement])
 
   /** 初始从第一张专辑开始：浏览器的居中吸附可能把轨道推到末尾 */
   useEffect(() => {
@@ -226,15 +301,17 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
     track.scrollLeft = 0
     const frame = requestAnimationFrame(() => {
       track.scrollLeft = 0
-      updateOffsets()
+      measure()
     })
     return () => cancelAnimationFrame(frame)
-  }, [updateOffsets, books.length])
+  }, [measure, books])
 
   /** 预加载邻近专辑的原图，横向滑动时立刻可见 */
   useEffect(() => {
     books.slice(0, 8).forEach((book) => preloadAsset(bookOriginal(book)))
   }, [books])
+
+  useEffect(() => () => window.clearTimeout(focusTimerRef.current), [])
 
   /** 找到指针位置对应的目标位置 */
   const findTargetIndex = useCallback((clientX: number): number => {
@@ -326,27 +403,38 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
     }
   }, [findTargetIndex, onMoveTo])
 
+  /** 点击：先在原位转向正面并抬起，再交给详情层做 FLIP 放大 */
+  const handleOpen = useCallback(
+    (book: Book, element: HTMLElement): void => {
+      if (suppressClickRef.current) {
+        suppressClickRef.current = false
+        return
+      }
+      setFocusedId(book.id)
+      window.clearTimeout(focusTimerRef.current)
+      focusTimerRef.current = window.setTimeout(() => setFocusedId(null), 900)
+      onOpen(book, element)
+    },
+    [onOpen],
+  )
+
   if (books.length === 0) return null
 
   return (
     <div className="album-shelf">
-      <div className="album-shelf-track" ref={trackRef}>
-        {books.map((book, index) => (
-          <AlbumSleeve
-            key={book.id}
-            book={book}
-            index={index}
-            dragging={draggingId === book.id}
-            onOpen={(target, element) => {
-              if (suppressClickRef.current) {
-                suppressClickRef.current = false
-                return
-              }
-              onOpen(target, element)
-            }}
-            onPointerDownAlbum={handlePointerDownAlbum}
-          />
-        ))}
+      <div className="album-shelf-stage">
+        <div className="album-shelf-track" ref={trackRef}>
+          {books.map((book, index) => (
+            <AlbumSleeve
+              key={book.id}
+              book={book}
+              focused={focusedId === book.id}
+              dragging={draggingId === book.id}
+              onOpen={handleOpen}
+              onPointerDownAlbum={(event, target) => handlePointerDownAlbum(event, target, index)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   )

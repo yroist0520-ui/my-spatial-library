@@ -3,29 +3,52 @@
 @tailwind utilities;
 
 /*
- * Inter：自托管可变字体（latin + latin-ext），woff2，font-display: swap。
- * 西文部分不依赖任何外部 CDN，断网或加载失败时自动回退到系统无衬线字体。
+ * Cormorant Garamond：自托管可变字体（latin + latin-ext + italic），woff2。
+ * 高对比度衬线的艺术画册气质；不依赖外部 CDN，加载失败时回退 EB Garamond / 系统衬线。
+ * 说明：Google Fonts 对同一 style 的各字重返回同一份可变字体文件，故用 weight range 声明。
  */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Cormorant Garamond';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 300 700;
   font-display: swap;
-  src: url('../assets/fonts/inter-latin.woff2') format('woff2');
+  src: url('../assets/fonts/cormorant-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../assets/fonts/cormorant-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
     U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 100 900;
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 300 700;
   font-display: swap;
-  src: url('../assets/fonts/inter-latin-ext.woff2') format('woff2');
+  src: url('../assets/fonts/cormorant-italic-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
     U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
     U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../assets/fonts/cormorant-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
@@ -41,18 +64,18 @@
   --color-detail-bg: 242 240 233;
 
   /*
-   * 字体系统：中文宋体 + 英文无衬线。
-   * --font-latin 刻意不含通用族（sans-serif），保证中文字符不会先落到系统黑体，
-   * 而是继续回退到后面的宋体族。
+   * 字体系统：中文思源宋体 + 英文 Cormorant Garamond（高对比度衬线）。
+   * --font-latin 刻意不含通用族（serif），保证中文字符不会先落到系统衬线，
+   * 而是继续回退到后面的思源宋体族，实现中英混排的字族分离。
    */
-  --font-latin: 'Inter', 'Helvetica Neue', Arial;
+  --font-latin: 'Cormorant Garamond', 'EB Garamond', 'Playfair Display';
   --font-cn: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun',
     '宋体', serif;
-  /* 中英混排：西文与数字走 Inter，中文走宋体 */
+  /* 中英混排：西文与数字走 Cormorant，中文走思源宋体 */
   --font-stack: var(--font-latin), var(--font-cn);
-  /* 纯英文/数字（品牌标识、计数）：末尾兜底无衬线 */
-  --font-en: var(--font-latin), sans-serif;
-  /* 纯中文（宋体专用于标题与正文强调） */
+  /* 纯英文/数字（品牌标识、计数）：末尾兜底系统衬线 */
+  --font-en: var(--font-latin), 'Times New Roman', 'Songti SC', serif;
+  /* 纯中文（思源宋体专用于标题与正文强调） */
   --font-sans: var(--font-stack);
   --font-display: var(--font-stack);
   --radius-xl: 16px;
@@ -70,7 +93,7 @@
     min-height: 100vh;
     background-color: rgb(var(--color-canvas));
     color: rgb(var(--color-ink));
-    /* 正文：中文宋体、西文 Inter，混排基线一致 */
+    /* 正文：中文思源宋体、西文 Cormorant Garamond，混排基线与字号协调 */
     font-family: var(--font-stack);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -110,16 +133,17 @@
 
   /*
    * 字体层级：
-   * - note-label  英文辅助说明/品牌标识（Inter，略轻字重 + 宽字距）
-   * - title-cn    中文主标题（宋体，编辑感字距）
-   * - body-cn     中文正文（宋体，常规字重）
-   * - count-num   数字与计数（Inter + 等宽数字）
+   * - note-label  英文辅助说明（Cormorant，大写 + 宽字距，字号略放大以平衡小 x-height）
+   * - title-cn    中文主标题（思源宋体，编辑感字距）
+   * - body-cn     中文正文（思源宋体，常规字重）
+   * - count-num   数字与计数（Cormorant + 等高数字）
    */
   .note-label {
-    @apply font-latin text-[11px] font-normal uppercase tracking-[0.2em] text-ink-muted;
+    @apply font-latin text-[12px] font-medium uppercase tracking-[0.22em] text-ink-muted;
+    font-variant-numeric: lining-nums;
   }
 
-  /* 中文主标题：宋体、字重适中、微宽字距，接近艺术画册的标题气质 */
+  /* 中文主标题：思源宋体、字重适中、微宽字距，接近艺术画册的标题气质 */
   .title-cn {
     font-family: var(--font-cn);
     font-weight: 500;
@@ -127,43 +151,50 @@
     line-height: 1.28;
   }
 
-  /* 中文正文：宋体常规字重，行距舒展 */
+  /* 中文正文：思源宋体常规字重，行距舒展 */
   .body-cn {
     font-family: var(--font-cn);
     font-weight: 400;
     line-height: 1.9;
   }
 
-  /* 英文品牌标识：Inter + 明显字间距 */
+  /* 英文品牌标识：Cormorant + 明显字间距 */
   .brand-en {
     font-family: var(--font-en);
     font-weight: 500;
-    letter-spacing: 0.22em;
+    letter-spacing: 0.2em;
   }
 
-  /* 中文小标签：宋体小字（分类名、分区标题） */
+  /* 中文小标签：思源宋体小字（分类名、分区标题） */
   .label-cn {
     font-family: var(--font-cn);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.14em;
     color: rgb(var(--color-ink-muted));
   }
 
-  /* 中英混排小标签：西文数字走 Inter，中文走宋体 */
+  /* 中英混排小标签：西文数字走 Cormorant，中文走思源宋体 */
   .label-mixed {
     font-family: var(--font-stack);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.1em;
     color: rgb(var(--color-ink-muted));
   }
 
-  /* 数字与计数：Inter 等宽数字，避免跳动 */
+  /* 数字与计数：Cormorant 等高数字，避免跳动 */
   .count-num {
     font-family: var(--font-en);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.04em;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0.06em;
+  }
+
+  /* 英文标题/图注：Cormorant 常规字重 + 细腻字距 */
+  .caption-en {
+    font-family: var(--font-en);
+    font-weight: 400;
+    letter-spacing: 0.08em;
   }
 
   /* 大量照片下跳过视口外卡片的布局与绘制，保持滚动流畅 */
@@ -346,64 +377,101 @@
   }
 
   /* ============================================================
-     专辑陈列墙：藏品沿水平方向连续排布，像一整排竖立的黑胶封套。
-     统一展示高度，宽度按图片原始宽高比动态计算（壁纸保竖版、横图保横版）。
+     收藏馆 · 黑胶陈列墙
+     ------------------------------------------------------------
+     与浏览页的中央轮播（.photo-carousel）是两套完全独立的视觉语言：
+     这里是一整排竖立在空间里的封套，而不是"中间一张正面图 + 两侧候选"。
+
+     空间模型：
+     · 一排封套沿水平方向紧密叠列，每张都绕自身纵轴旋转；
+     · 转角由该专辑与陈列中心的距离连续决定：左侧向一侧转、右侧向另一侧转，
+       中央附近也保留少量角度，绝不整排平面朝前；
+     · 同时按距离向纵深后退并轻微缩小，形成连续的透视队列；
+     · 封面、书脊、侧厚共用一个 3D 变换根，旋转时整体同步运动。
      ============================================================ */
   .album-shelf {
-    --shelf-h: clamp(190px, 54vw, 250px);
-    --shelf-gap: 8px;
-    /* 越靠边的专辑转得越多，形成向中心收拢的陈列感 */
-    --shelf-tilt: 14deg;
-    /* 单张专辑宽度上限：超过则整体等比缩小，手机端可见更多专辑 */
+    /* 统一封面高度：所有专辑共享同一条底线，顶端因原始比例不同而自然参差 */
+    --shelf-h: clamp(190px, 50vw, 244px);
+    /* 单张专辑宽度上限：窄屏少放几张，但每张都保留完整的空间姿态 */
     --shelf-max-w: 40vw;
-    /* 与页面左右留白一致，让专辑能延伸到屏幕两侧边缘 */
+    /* 槽位宽度 = 专辑宽度 × 该系数（<1 表示相互压叠，排列紧凑不松散） */
+    --shelf-overlap: 0.9;
+    /* 与页面左右留白一致，让专辑能一直延伸到屏幕边缘 */
     --shelf-page-pad: 20px;
     position: relative;
+    padding: 10px 0 4px;
   }
 
   @media (min-width: 640px) {
     .album-shelf {
-      --shelf-h: clamp(232px, 36vw, 320px);
-      --shelf-gap: 12px;
-      --shelf-tilt: 14deg;
-      /* 随视口缩放的宽度上限：平板同屏可见更多专辑 */
-      --shelf-max-w: clamp(170px, 24vw, 300px);
+      --shelf-h: clamp(196px, 26vw, 272px);
+      --shelf-max-w: 23vw;
+      --shelf-overlap: 0.88;
       --shelf-page-pad: 32px;
     }
   }
 
   @media (min-width: 1024px) {
     .album-shelf {
-      --shelf-h: clamp(268px, 34vh, 368px);
-      --shelf-gap: 16px;
-      --shelf-max-w: 340px;
+      --shelf-h: clamp(262px, 33vh, 356px);
+      --shelf-max-w: 300px;
+      --shelf-overlap: 0.88;
     }
   }
 
+  /* 陈列区：承载底部聚光与地面阴影 */
+  .album-shelf-stage {
+    position: relative;
+    margin-inline: calc(var(--shelf-page-pad) * -1);
+    /* 陈列背板：让专辑之间的缝隙读作空间阴影，而不是浮在页面上的空档 */
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 66%, rgb(var(--color-ink) / 0.045), transparent 72%),
+      linear-gradient(to bottom, transparent 44%, rgb(var(--color-ink) / 0.028));
+  }
+
+  .album-shelf-stage::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 6%;
+    right: 6%;
+    bottom: 26px;
+    height: 62%;
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse at 50% 78%,
+      rgb(var(--color-accent) / 0.1),
+      rgb(var(--color-accent) / 0) 68%
+    );
+    pointer-events: none;
+  }
+
+  /*
+   * 轨道本身是透视视口：perspective 必须放在滚动容器上，
+   * 因为 overflow 非 visible 会强制拍平子级的 preserve-3d，
+   * 放在父层则透视无法穿过滚动容器。
+   */
   .album-shelf-track {
+    position: relative;
     display: flex;
     align-items: flex-end;
-    gap: var(--shelf-gap);
     overflow-x: auto;
     overflow-y: hidden;
-    /* 横向吸附：proximity 足够柔和，不会一格一格硬跳 */
+    padding: 30px var(--shelf-page-pad) 34px;
+    /* 位移吸附足够柔和，不会一格一格硬跳 */
     scroll-snap-type: x proximity;
-    /* 首尾专辑无法真正居中，用内缩让它们的吸附位置有效 */
     scroll-padding-inline: var(--shelf-page-pad);
-    /* 封面墙透视：视口中心为消失点，两侧专辑自然转向 */
-    perspective: 1100px;
-    perspective-origin: 50% 44%;
+    /* 由 JS 按屏宽写入透视距离；此处只是首帧兜底 */
+    perspective: var(--shelf-perspective, 1400px);
+    perspective-origin: 50% 46%;
     overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
-    /* 满幅陈列：左右溢出到页面边距之外，滑动时专辑自然出屏 */
-    margin-inline: calc(var(--shelf-page-pad) * -1);
-    padding: 30px var(--shelf-page-pad) 18px;
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--color-line)) transparent;
   }
 
   .album-shelf-track::-webkit-scrollbar {
-    height: 5px;
+    height: 4px;
   }
 
   .album-shelf-track::-webkit-scrollbar-thumb {
@@ -415,30 +483,34 @@
     background: transparent;
   }
 
+  /*
+   * 单张专辑的槽位：宽度由图片原始比例推出，再乘压叠系数形成紧凑队列。
+   * --shelf-angle / --shelf-z / --shelf-scale 由 JS 随滚动逐帧写入。
+   */
   .album-slot {
-    flex: 0 0 auto;
-    scroll-snap-align: center;
-    transform-style: preserve-3d;
-    /* 分类/筛选切换时的柔和入场，stagger 由内联 animationDelay 控制 */
-    animation: album-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    /* 由 JS 逐帧写入：相对陈列中心的偏移 */
-    --shelf-offset: 0;
+    /* 正面书脊条只占侧厚的一部分：读起来是薄封套，而不是厚书 */
+    --spine-w: calc(var(--book-depth, 14px) * 0.68);
+    --sleeve-w: min(
+      calc(var(--shelf-h) * var(--book-aspect, 0.75) + var(--spine-w)),
+      var(--shelf-max-w)
+    );
+    --shelf-angle: 0deg;
+    --shelf-z: 0px;
     --shelf-scale: 1;
     --shelf-dim: 1;
+    --shelf-caption: 1;
+    position: relative;
+    flex: 0 0 auto;
+    width: calc(var(--sleeve-w) * var(--shelf-overlap));
+    padding-bottom: 30px;
+    scroll-snap-align: center;
+    transform-style: preserve-3d;
+    /* 槽位本身不参与命中测试：相邻槽位在视觉上互相压叠，
+       若保留矩形命中区会挡住真正可见的专辑封面 */
+    pointer-events: none;
   }
 
-  @keyframes album-enter {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* 首尾专辑改为贴边吸附：否则浏览器会为了「居中」把轨道滚到末尾 */
+  /* 首尾专辑贴边吸附：否则浏览器会为了「居中」把轨道直接滚到末尾 */
   .album-slot:first-child {
     scroll-snap-align: start;
   }
@@ -447,48 +519,79 @@
     scroll-snap-align: end;
   }
 
+  /*
+   * 3D 变换根：整张专辑（封面 / 书脊 / 侧面）作为一个刚性对象一起旋转。
+   * 旋转轴取底部中心，让所有专辑始终站在同一条陈列线上。
+   */
   .album-sleeve {
     position: relative;
     display: block;
-    /* 宽度按原始比例推导，超出上限时整体等比缩小（比例永不变形） */
-    width: min(
-      calc(var(--shelf-h) * var(--book-aspect, 0.75) + var(--book-depth, 18px)),
-      var(--shelf-max-w, 100%)
-    );
+    width: var(--sleeve-w);
     transform:
-      translateZ(calc(var(--shelf-offset, 0) * -34px))
-      rotateY(calc(var(--shelf-offset, 0) * var(--shelf-tilt) + var(--book-tilt, 0deg)))
-      scale(var(--shelf-scale, 1));
+      translate3d(0, 0, var(--shelf-z))
+      rotateY(calc(var(--shelf-angle) + var(--book-tilt, 0deg)))
+      scale(var(--shelf-scale));
+    transform-origin: 50% 100%;
     transform-style: preserve-3d;
+    will-change: transform;
     cursor: pointer;
-    /* 长按拖动排序时不要触发系统菜单 */
+    outline: none;
+    pointer-events: auto;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
-    transition: transform 120ms linear;
   }
 
-  /* 封面平面：书脊与封面同处一个 flex 容器，共享高度、无缝无白缝 */
+  /* 键盘聚焦：用贴合封面的细光环，而不是脱离 3D 姿态的矩形描边 */
+  .album-sleeve:focus-visible {
+    outline: none;
+  }
+
+  .album-sleeve:focus-visible .album-face {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+      0 0 0 2px rgb(var(--color-accent) / 0.55),
+      0 30px 48px -30px rgba(0, 0, 0, 0.62);
+  }
+
+  /* 点击瞬间：先平滑转向正面并抬起，再交给详情层的 FLIP 放大 */
+  .album-sleeve[data-focused='true'] {
+    transform:
+      translate3d(0, 0, calc(var(--shelf-z) + 110px))
+      rotateY(0deg)
+      scale(calc(var(--shelf-scale) + 0.05));
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* 封面平面：书脊条与封面同处一个 flex 容器，共享高度、零缝隙 */
   .album-face {
     position: relative;
     display: flex;
-    height: auto;
     width: 100%;
-    overflow: hidden;
+    transform-style: preserve-3d;
     background: rgb(var(--color-surface-raised));
+    filter: brightness(var(--shelf-dim, 1));
     box-shadow:
-      inset 0 0 0 1px rgba(0, 0, 0, 0.08),
-      0 20px 38px -20px rgba(0, 0, 0, 0.5);
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+      inset 0 0 0 2px rgba(0, 0, 0, 0.06),
+      0 30px 48px -30px rgba(0, 0, 0, 0.62),
+      0 6px 14px -8px rgba(0, 0, 0, 0.3);
   }
 
+  /* 书脊条（封面正面的左缘）：黑胶封套的纸质书脊，颜色随藏品自定义 */
   .album-spine {
     position: relative;
-    flex: 0 0 var(--book-depth, 18px);
+    flex: 0 0 var(--spine-w, 10px);
     overflow: hidden;
-    background-color: var(--book-spine-color, #8a9a82);
-    box-shadow:
-      inset -4px 0 8px rgba(0, 0, 0, 0.26),
-      inset 2px 0 2px rgba(255, 255, 255, 0.14);
+    background:
+      linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.34),
+        rgba(0, 0, 0, 0.04) 34%,
+        rgba(255, 255, 255, 0.16) 72%,
+        rgba(0, 0, 0, 0.22)
+      ),
+      var(--book-spine-color, #8a9a82);
   }
 
   .album-spine > span {
@@ -498,10 +601,11 @@
     align-items: center;
     justify-content: center;
     writing-mode: vertical-rl;
+    font-family: var(--font-stack);
     font-size: 9px;
-    font-weight: 500;
-    letter-spacing: 0.14em;
-    color: rgba(255, 255, 255, 0.86);
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    color: rgba(255, 255, 255, 0.82);
     white-space: nowrap;
   }
 
@@ -512,6 +616,7 @@
     /* 封面区域比例与原图一致，图片既不裁切也不拉伸 */
     aspect-ratio: var(--book-aspect, 0.75);
     overflow: hidden;
+    background: rgb(var(--color-surface-raised));
   }
 
   .album-image {
@@ -520,16 +625,15 @@
     height: 100%;
     width: 100%;
     object-fit: cover;
-    opacity: var(--shelf-dim, 1);
   }
 
   .album-image-original {
     opacity: 0;
-    transition: opacity 320ms ease-out;
+    transition: opacity 300ms ease-out;
   }
 
   .album-image-original.is-ready {
-    opacity: var(--shelf-dim, 1);
+    opacity: 1;
   }
 
   .album-placeholder {
@@ -541,46 +645,128 @@
     color: rgb(var(--color-ink-muted));
   }
 
-  /* 书脊与封面交界的细微凹痕 */
+  /* 掠射高光：随陈列角度增强，让封套的表面朝向可被读到 */
+  .album-sheen {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+      102deg,
+      rgba(255, 255, 255, 0.55),
+      rgba(255, 255, 255, 0.08) 32%,
+      rgba(0, 0, 0, 0) 55%,
+      rgba(0, 0, 0, 0.22)
+    );
+    opacity: var(--shelf-sheen, 0.12);
+    mix-blend-mode: soft-light;
+  }
+
+  /* 书脊与封面交界的细微凹痕 + 封面受光 */
   .album-cover::after {
     content: '';
     position: absolute;
-    inset-block: 0;
-    left: 0;
-    width: 10px;
-    background: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent);
+    inset: 0;
+    background:
+      linear-gradient(to right, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0) 14%),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 26%),
+      linear-gradient(to top, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0) 24%);
     pointer-events: none;
   }
 
-  /* 拖动排序时专辑抬起 */
-  .album-sleeve-dragging {
-    filter: brightness(1.04);
+  /*
+   * 封套侧厚：与封面同处一个 3D 变换根，旋转时自然露出。
+   * 左侧面 / 右侧面沿纵轴向后延伸 90°，顶面沿横轴翻折——合成一个薄纸盒。
+   */
+  .sleeve-edge {
+    position: absolute;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    background:
+      linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.26),
+        rgba(255, 255, 255, 0.04) 26%,
+        rgba(0, 0, 0, 0.14) 62%,
+        rgba(0, 0, 0, 0.34)
+      ),
+      var(--book-spine-color, #8a9a82);
+    filter: brightness(var(--shelf-dim, 1));
   }
 
-  .album-sleeve-dragging .album-face {
+  .sleeve-edge-left,
+  .sleeve-edge-right {
+    top: 0;
+    bottom: 0;
+    width: var(--book-depth, 14px);
+  }
+
+  .sleeve-edge-left {
+    left: calc(var(--book-depth, 14px) * -1 + 0.5px);
+    transform-origin: right center;
+    transform: rotateY(-90deg);
+  }
+
+  .sleeve-edge-right {
+    right: calc(var(--book-depth, 14px) * -1 + 0.5px);
+    transform-origin: left center;
+    transform: rotateY(90deg);
+  }
+
+  .sleeve-edge-top {
+    top: calc(var(--book-depth, 14px) * -1 + 0.5px);
+    left: 0;
+    right: 0;
+    height: var(--book-depth, 14px);
+    transform-origin: center bottom;
+    transform: rotateX(90deg);
+    background:
+      linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.3),
+        rgba(255, 255, 255, 0.22) 40%,
+        rgba(0, 0, 0, 0.16)
+      ),
+      var(--book-spine-color, #8a9a82);
+  }
+
+  /* 拖动排序：只抬起阴影，绝不对 3D 根加 filter（会拍平整张专辑） */
+  .album-sleeve[data-dragging='true'] .album-face {
     box-shadow:
-      inset 0 0 0 1px rgba(0, 0, 0, 0.08),
-      0 30px 52px -18px rgba(0, 0, 0, 0.55);
+      inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+      0 42px 62px -26px rgba(0, 0, 0, 0.7),
+      0 8px 18px -8px rgba(0, 0, 0, 0.4);
   }
 
+  .album-sleeve[data-dragging='true'] .album-cover::after {
+    background:
+      linear-gradient(to right, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0) 14%),
+      rgba(255, 255, 255, 0.06);
+  }
+
+  /*
+   * 陈列标牌：只有靠近视觉中心的专辑显示名称，越远越淡，
+   * 让整排封套保持安静，也避免压叠时文字互相干扰。
+   */
   .album-caption {
-    margin-top: 10px;
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    width: 100%;
+    transform: translateX(-50%);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: center;
-    /* 图片名称：宋体 */
+    opacity: var(--shelf-caption, 1);
     font-family: var(--font-cn);
     font-size: 11px;
     font-weight: 400;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     line-height: 1.4;
     color: rgb(var(--color-ink-muted));
-  }
-
-  /* 陈列层底线：专辑下方的柔和收束，位于标题之下 */
-  .album-shelf::after {
-    content: none;
+    pointer-events: none;
+    transition: opacity 160ms linear;
   }
 
   /* 详情沉浸层：恒定深色暗场 + 柔和毛玻璃，弱化书架、突出藏品 */

@@ -53,7 +53,9 @@ export function AppShell() {
         <aside className="hidden w-60 shrink-0 flex-col border-r border-line py-8 pr-6 md:flex">
           <div className="px-3">
             <p className="note-label">MY SPATIAL</p>
-            <p className="mt-1 font-latin text-xl font-medium tracking-[0.12em]">Library</p>
+            <p className="mt-1 font-latin text-2xl font-medium leading-none tracking-[0.14em]">
+              Library
+            </p>
           </div>
 
           <nav aria-label="主导航" className="mt-10 flex flex-col gap-1">
@@ -84,12 +86,12 @@ export function AppShell() {
           <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 md:px-8 md:py-5">
             <div className="min-w-0">
               <p className="note-label hidden sm:block">PERSONAL SPATIAL LIBRARY</p>
-              <h1 className="brand-en mt-1 truncate text-[15px] tracking-[0.13em] sm:text-2xl sm:tracking-[0.22em]">
+              <h1 className="brand-en mt-1 truncate text-[19px] leading-none tracking-[0.16em] sm:text-xl sm:tracking-[0.18em] lg:text-3xl lg:tracking-[0.24em]">
                 MY SPATIAL LIBRARY
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden items-center gap-2 text-xs text-ink-muted sm:flex">
+              <div className="hidden items-center gap-2 text-xs text-ink-muted lg:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
                 {hydrated ? '本地缓存就绪' : '正在载入'}
               </div>
