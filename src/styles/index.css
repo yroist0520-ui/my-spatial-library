@@ -510,12 +510,17 @@
     pointer-events: none;
   }
 
-  /* 首尾专辑贴边吸附：否则浏览器会为了「居中」把轨道直接滚到末尾 */
+  /*
+   * 首尾专辑贴边吸附：否则浏览器会为了「居中」把轨道直接滚到末尾。
+   * auto 外边距让「少量专辑」时整排居中，而内容超宽时自动归零、不影响滚动。
+   */
   .album-slot:first-child {
+    margin-inline-start: auto;
     scroll-snap-align: start;
   }
 
   .album-slot:last-child {
+    margin-inline-end: auto;
     scroll-snap-align: end;
   }
 
