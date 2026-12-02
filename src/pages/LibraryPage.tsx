@@ -372,7 +372,9 @@ export function LibraryPage() {
         ) : (
           <>
             <AlbumShelf
-              key={`${categoryFilter}-${sortBy}-${search}`}
+              /* 排序方式切换（含拖动后自动切到手动）不能让陈列重新挂载，
+                 否则拖动到一半的指针状态会被清空 */
+              key={`${categoryFilter}-${search}`}
               books={filteredBooks}
               onOpen={openDetail}
               onMoveTo={handleMoveTo}

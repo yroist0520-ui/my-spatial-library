@@ -204,15 +204,18 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
   const draggingRef = useRef(false)
   const suppressClickRef = useRef(false)
   const metricsRef = useRef<SlotMetric[]>([])
+  const booksCountRef = useRef(books.length)
   const tuningRef = useRef<ShelfTuning>(tuningFor(1024))
   const frameRef = useRef(0)
   const focusTimerRef = useRef(0)
   const dragState = useRef<{
     id: string
     index: number
+    originIndex: number
     pointerId: number
     startX: number
     startY: number
+    step: number
     moved: boolean
     timer: number | null
   } | null>(null)
@@ -272,6 +275,7 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
   }, [applyPlacement])
 
   useLayoutEffect(() => {
+    booksCountRef.current = books.length
     measure()
     const track = trackRef.current
     if (!track) return
@@ -313,24 +317,6 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
 
   useEffect(() => () => window.clearTimeout(focusTimerRef.current), [])
 
-  /** 找到指针位置对应的目标位置 */
-  const findTargetIndex = useCallback((clientX: number): number => {
-    const track = trackRef.current
-    if (!track) return -1
-    const slots = Array.from(track.querySelectorAll<HTMLElement>('.album-slot'))
-    let best = -1
-    let bestDistance = Number.POSITIVE_INFINITY
-    slots.forEach((slot, index) => {
-      const rect = slot.getBoundingClientRect()
-      const distance = Math.abs(rect.left + rect.width / 2 - clientX)
-      if (distance < bestDistance) {
-        bestDistance = distance
-        best = index
-      }
-    })
-    return best
-  }, [])
-
   const handlePointerDownAlbum = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>, book: Book, index: number): void => {
       if (typeof event.button === 'number' && event.button !== 0) return
@@ -338,9 +324,12 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
       const state = {
         id: book.id,
         index,
+        originIndex: index,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
+        // 以起始槽位宽度为步长：拖动过程中不再依赖会随排序变化的元素位置
+        step: Math.max(60, (event.currentTarget.closest('.album-slot') as HTMLElement | null)?.offsetWidth ?? 160),
         moved: false,
         timer: window.setTimeout(() => {
           const current = dragState.current
@@ -372,8 +361,10 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
         return
       }
       event.preventDefault()
-      const target = findTargetIndex(event.clientX)
-      if (target >= 0 && target !== current.index) {
+      // 用「指针位移 / 槽位宽度」推算目标位置：排序过程中的布局变化不会反过来影响判定
+      const shift = Math.round((event.clientX - current.startX) / current.step)
+      const target = Math.max(0, Math.min(booksCountRef.current - 1, current.originIndex + shift))
+      if (target !== current.index) {
         current.index = target
         onMoveTo(current.id, target)
       }
@@ -401,7 +392,7 @@ export function AlbumShelf({ books, onOpen, onMoveTo }: AlbumShelfProps) {
       window.removeEventListener('pointerup', finish)
       window.removeEventListener('pointercancel', finish)
     }
-  }, [findTargetIndex, onMoveTo])
+  }, [onMoveTo])
 
   /** 点击：先在原位转向正面并抬起，再交给详情层做 FLIP 放大 */
   const handleOpen = useCallback(
