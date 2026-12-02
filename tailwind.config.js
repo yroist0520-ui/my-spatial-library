@@ -16,8 +16,14 @@ export default {
         'detail-bg': 'rgb(var(--color-detail-bg) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['var(--font-sans)'],
-        display: ['var(--font-display)'],
+        // 中英混排：西文 Inter，中文宋体
+        sans: ['var(--font-stack)'],
+        display: ['var(--font-stack)'],
+        // 纯中文宋体（标题/正文强调）
+        cn: ['var(--font-cn)'],
+        serif: ['var(--font-cn)'],
+        // 纯英文与数字（品牌标识、计数）
+        latin: ['var(--font-en)'],
       },
       borderRadius: {
         xl: 'var(--radius-xl)',

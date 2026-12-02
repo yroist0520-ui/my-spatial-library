@@ -53,7 +53,7 @@ export function AppShell() {
         <aside className="hidden w-60 shrink-0 flex-col border-r border-line py-8 pr-6 md:flex">
           <div className="px-3">
             <p className="note-label">MY SPATIAL</p>
-            <p className="mt-1 font-display text-xl tracking-tight">Library</p>
+            <p className="mt-1 font-latin text-xl font-medium tracking-[0.12em]">Library</p>
           </div>
 
           <nav aria-label="主导航" className="mt-10 flex flex-col gap-1">
@@ -74,8 +74,8 @@ export function AppShell() {
           </nav>
 
           <div className="mt-auto px-3 text-xs leading-6 text-ink-muted">
-            <p>本地照片 {bookCount} 张</p>
-            <p>分类 {categoryCount} 组</p>
+            <p className="tabular-nums">本地照片 {bookCount} 张</p>
+            <p className="tabular-nums">分类 {categoryCount} 组</p>
             <p className="mt-1">{hydrated ? '本地缓存已就绪' : '正在读取本地缓存…'}</p>
           </div>
         </aside>
@@ -84,7 +84,9 @@ export function AppShell() {
           <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 md:px-8 md:py-5">
             <div className="min-w-0">
               <p className="note-label hidden sm:block">PERSONAL SPATIAL LIBRARY</p>
-              <h1 className="mt-1 truncate font-display text-lg tracking-tight sm:text-2xl">MY SPATIAL LIBRARY</h1>
+              <h1 className="brand-en mt-1 truncate text-[15px] tracking-[0.13em] sm:text-2xl sm:tracking-[0.22em]">
+                MY SPATIAL LIBRARY
+              </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div className="hidden items-center gap-2 text-xs text-ink-muted sm:flex">

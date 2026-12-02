@@ -289,8 +289,8 @@ export function CollectionDetail({
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
             >
-              <p className="note-label !text-white/60">{category?.name ?? 'COLLECTION'}</p>
-              <h2 className="mt-4 font-display text-4xl leading-tight tracking-tight sm:text-5xl">
+              <p className="label-mixed !text-white/60">{category?.name ?? 'COLLECTION'}</p>
+              <h2 className="title-cn mt-4 text-4xl leading-tight sm:text-5xl">
                 {bookName(book)}
               </h2>
               <p className="mt-6 max-w-md text-sm leading-7 text-white/75">
@@ -330,7 +330,7 @@ export function CollectionDetail({
                 <button type="button" onClick={goPrev} disabled={index === 0} className="disabled:opacity-30">
                   <ArrowLeft size={20} />
                 </button>
-                <span className="text-xs tabular-nums">{index + 1} / {books.length}</span>
+                <span className="font-latin text-xs tabular-nums">{index + 1} / {books.length}</span>
                 <button type="button" onClick={goNext} disabled={index === books.length - 1} className="disabled:opacity-30">
                   <ArrowRight size={20} />
                 </button>

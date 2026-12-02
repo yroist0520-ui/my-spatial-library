@@ -209,7 +209,7 @@ export function LibraryPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="note-label">YOUR COLLECTION</p>
-          <h2 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">藏书</h2>
+          <h2 className="title-cn mt-2 text-4xl sm:text-5xl">藏书</h2>
           <p className="mt-2 max-w-xl text-sm leading-7 text-ink-muted">
             {displayBooks.length} 张专辑，横向陈列在你的收藏墙上。
           </p>
@@ -321,13 +321,15 @@ export function LibraryPage() {
         </div>
 
         <p className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[11px] text-ink-muted">
-          <span className="note-label">
+          <span className="label-mixed">
             {categoryFilter === 'all'
               ? '全部'
               : categories.find((item) => item.id === categoryFilter)?.name ?? '分类'}
             · {filteredBooks.length} 张专辑
           </span>
-          <span className="text-ink-muted/80">滑动浏览 · 长按可排序 · 点击查看详情</span>
+          <span className="label-mixed font-normal tracking-[0.06em] text-ink-muted/80">
+            滑动浏览 · 长按可排序 · 点击查看详情
+          </span>
         </p>
 
         {displayBooks.length === 0 ? (

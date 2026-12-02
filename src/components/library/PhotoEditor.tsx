@@ -205,7 +205,7 @@ export function PhotoEditor({
 
           {/* 装帧：书脊与书体立体参数 */}
           <div className="rounded-xl border border-line bg-surface-raised/60 p-4">
-            <p className="note-label">装帧 · 书脊</p>
+            <p className="label-cn">装帧 · 书脊</p>
             <div className="mt-3 space-y-4">
               <div>
                 <label className="text-xs text-ink-muted" htmlFor="photo-spine-text">

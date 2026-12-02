@@ -44,7 +44,7 @@ export function ThemeSwitcher() {
           />
           <div className="absolute right-0 top-full z-30 mt-2 w-72 rounded-2xl border border-line bg-surface p-4 shadow-xl">
             <div className="flex items-baseline justify-between">
-              <p className="font-display text-base">视觉主题</p>
+              <p className="title-cn text-base">视觉主题</p>
               <span className="note-label">THEME</span>
             </div>
 
@@ -90,7 +90,7 @@ export function ThemeSwitcher() {
 
             <div className="mt-4 border-t border-line pt-3">
               <div className="flex items-center justify-between">
-                <span className="note-label">自定义颜色</span>
+                <span className="label-cn">自定义颜色</span>
                 {hasOverrides ? (
                   <button
                     type="button"

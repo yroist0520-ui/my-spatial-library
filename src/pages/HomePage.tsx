@@ -52,7 +52,7 @@ export function HomePage() {
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-2xl border-2 border-dashed border-accent bg-accent-soft/90 backdrop-blur-sm">
           <div className="text-center">
             <ImagePlus size={32} className="mx-auto text-accent" strokeWidth={1.4} />
-            <p className="mt-3 font-display text-xl">松手添加照片</p>
+            <p className="title-cn mt-3 text-xl">松手添加照片</p>
             <p className="mt-1 text-xs text-ink-muted">支持 JPG、PNG、WEBP</p>
           </div>
         </div>
@@ -60,7 +60,7 @@ export function HomePage() {
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="note-label">YOUR COLLECTION</p>
-          <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">我的收藏</h1>
+          <h1 className="title-cn mt-2 text-4xl sm:text-5xl">我的收藏</h1>
           <p className="mt-3 max-w-xl text-sm leading-7 text-ink-muted">
             左右滑动浏览照片，点击任意一张，进入它的细节。
           </p>

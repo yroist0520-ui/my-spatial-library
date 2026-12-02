@@ -34,7 +34,7 @@ export function Modal({ open, title, subtitle, onClose, children, footer, wide }
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
           <div>
-            <h2 className="font-display text-xl tracking-tight">{title}</h2>
+            <h2 className="title-cn text-xl">{title}</h2>
             {subtitle ? <p className="mt-1 text-sm text-ink-muted">{subtitle}</p> : null}
           </div>
           <button

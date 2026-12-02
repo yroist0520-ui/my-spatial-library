@@ -4,7 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f6f2" />
+    <meta
+      name="description"
+      content="MY SPATIAL LIBRARY — 个人数字图片收藏空间，横向专辑陈列与沉浸式浏览。"
+    />
     <title>MY SPATIAL LIBRARY</title>
+    <!--
+      中文宋体：Noto Serif SC（思源宋体的 Google 构建）按 unicode-range 分片，
+      浏览器只下载页面实际用到的分片；display=swap 保证字体未就绪时立即显示回退字体，
+      不出现白屏或布局错乱。加载失败时自动回退到系统宋体（Songti SC / STSong / SimSun）。
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>
