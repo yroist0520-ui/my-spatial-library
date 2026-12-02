@@ -248,63 +248,238 @@
     .photo-carousel-nav-next { right: -22px; }
   }
 
-  /* 藏品入场：轻微上移淡入，stagger 由内联 animationDelay 控制 */
-  .collectible-card {
-    opacity: 0;
-    animation: collectible-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: opacity, transform;
+  /* ============================================================
+     专辑陈列墙：藏品沿水平方向连续排布，像一整排竖立的黑胶封套。
+     统一展示高度，宽度按图片原始宽高比动态计算（壁纸保竖版、横图保横版）。
+     ============================================================ */
+  .album-shelf {
+    --shelf-h: clamp(190px, 54vw, 250px);
+    --shelf-gap: 8px;
+    /* 越靠边的专辑转得越多，形成向中心收拢的陈列感 */
+    --shelf-tilt: 14deg;
+    /* 单张专辑宽度上限：超过则整体等比缩小，手机端可见更多专辑 */
+    --shelf-max-w: 40vw;
+    /* 与页面左右留白一致，让专辑能延伸到屏幕两侧边缘 */
+    --shelf-page-pad: 20px;
+    position: relative;
   }
 
-  /* 悬停 3D 倾斜的透视容器 */
-  .collectible-scene {
-    perspective: 900px;
-    perspective-origin: 50% 40%;
+  @media (min-width: 640px) {
+    .album-shelf {
+      --shelf-h: clamp(232px, 36vw, 320px);
+      --shelf-gap: 12px;
+      --shelf-tilt: 14deg;
+      /* 随视口缩放的宽度上限：平板同屏可见更多专辑 */
+      --shelf-max-w: clamp(170px, 24vw, 300px);
+      --shelf-page-pad: 32px;
+    }
   }
 
-  .collectible-scene > button,
-  .collectible-book {
+  @media (min-width: 1024px) {
+    .album-shelf {
+      --shelf-h: clamp(268px, 34vh, 368px);
+      --shelf-gap: 16px;
+      --shelf-max-w: 340px;
+    }
+  }
+
+  .album-shelf-track {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--shelf-gap);
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* 横向吸附：proximity 足够柔和，不会一格一格硬跳 */
+    scroll-snap-type: x proximity;
+    /* 首尾专辑无法真正居中，用内缩让它们的吸附位置有效 */
+    scroll-padding-inline: var(--shelf-page-pad);
+    /* 封面墙透视：视口中心为消失点，两侧专辑自然转向 */
+    perspective: 1100px;
+    perspective-origin: 50% 44%;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    /* 满幅陈列：左右溢出到页面边距之外，滑动时专辑自然出屏 */
+    margin-inline: calc(var(--shelf-page-pad) * -1);
+    padding: 30px var(--shelf-page-pad) 18px;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--color-line)) transparent;
+  }
+
+  .album-shelf-track::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  .album-shelf-track::-webkit-scrollbar-thumb {
+    background: rgb(var(--color-line));
+    border-radius: 999px;
+  }
+
+  .album-shelf-track::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .album-slot {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
     transform-style: preserve-3d;
+    /* 分类/筛选切换时的柔和入场，stagger 由内联 animationDelay 控制 */
+    animation: album-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    /* 由 JS 逐帧写入：相对陈列中心的偏移 */
+    --shelf-offset: 0;
+    --shelf-scale: 1;
+    --shelf-dim: 1;
   }
 
-  @keyframes collectible-enter {
+  @keyframes album-enter {
     from {
       opacity: 0;
-      transform: translateY(18px) scale(0.97);
+      transform: translateY(16px);
     }
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translateY(0);
     }
   }
 
-  /* 收藏区底部细线：轻量收束，不用书架隐喻 */
-  .collectible-rail {
-    position: relative;
-    /* 统一书籍展示高度：封面宽度按原始宽高比动态计算 */
-    --card-h: clamp(210px, 24vw, 300px);
+  /* 首尾专辑改为贴边吸附：否则浏览器会为了「居中」把轨道滚到末尾 */
+  .album-slot:first-child {
+    scroll-snap-align: start;
   }
 
-  @media (max-width: 640px) {
-    .collectible-rail { --card-h: clamp(220px, 40vw, 320px); }
+  .album-slot:last-child {
+    scroll-snap-align: end;
   }
 
-  /* 3D 书体容器：宽度由内容（书脊 + 按比例的封面）决定 */
-  .collectible-book {
+  .album-sleeve {
     position: relative;
-    width: fit-content;
-    margin: 0 auto;
+    display: block;
+    /* 宽度按原始比例推导，超出上限时整体等比缩小（比例永不变形） */
+    width: min(
+      calc(var(--shelf-h) * var(--book-aspect, 0.75) + var(--book-depth, 18px)),
+      var(--shelf-max-w, 100%)
+    );
+    transform:
+      translateZ(calc(var(--shelf-offset, 0) * -34px))
+      rotateY(calc(var(--shelf-offset, 0) * var(--shelf-tilt) + var(--book-tilt, 0deg)))
+      scale(var(--shelf-scale, 1));
     transform-style: preserve-3d;
+    cursor: pointer;
+    /* 长按拖动排序时不要触发系统菜单 */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: transform 120ms linear;
   }
 
-  .collectible-rail::after {
+  /* 封面平面：书脊与封面同处一个 flex 容器，共享高度、无缝无白缝 */
+  .album-face {
+    position: relative;
+    display: flex;
+    height: auto;
+    width: 100%;
+    overflow: hidden;
+    background: rgb(var(--color-surface-raised));
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+      0 20px 38px -20px rgba(0, 0, 0, 0.5);
+  }
+
+  .album-spine {
+    position: relative;
+    flex: 0 0 var(--book-depth, 18px);
+    overflow: hidden;
+    background-color: var(--book-spine-color, #8a9a82);
+    box-shadow:
+      inset -4px 0 8px rgba(0, 0, 0, 0.26),
+      inset 2px 0 2px rgba(255, 255, 255, 0.14);
+  }
+
+  .album-spine > span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.86);
+    white-space: nowrap;
+  }
+
+  .album-cover {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    /* 封面区域比例与原图一致，图片既不裁切也不拉伸 */
+    aspect-ratio: var(--book-aspect, 0.75);
+    overflow: hidden;
+  }
+
+  .album-image {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    opacity: var(--shelf-dim, 1);
+  }
+
+  .album-image-original {
+    opacity: 0;
+    transition: opacity 320ms ease-out;
+  }
+
+  .album-image-original.is-ready {
+    opacity: var(--shelf-dim, 1);
+  }
+
+  .album-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgb(var(--color-ink-muted));
+  }
+
+  /* 书脊与封面交界的细微凹痕 */
+  .album-cover::after {
     content: '';
     position: absolute;
+    inset-block: 0;
     left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 1px;
-    background: rgb(var(--color-line));
+    width: 10px;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0.22), transparent);
     pointer-events: none;
+  }
+
+  /* 拖动排序时专辑抬起 */
+  .album-sleeve-dragging {
+    filter: brightness(1.04);
+  }
+
+  .album-sleeve-dragging .album-face {
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+      0 30px 52px -18px rgba(0, 0, 0, 0.55);
+  }
+
+  .album-caption {
+    margin-top: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.4;
+    color: rgb(var(--color-ink-muted));
+  }
+
+  /* 陈列层底线：专辑下方的柔和收束，位于标题之下 */
+  .album-shelf::after {
+    content: none;
   }
 
   /* 详情沉浸层：恒定深色暗场 + 柔和毛玻璃，弱化书架、突出藏品 */
@@ -361,7 +536,6 @@
     filter: none !important;
   }
 
-  .collectible-card,
   .detail-text,
   .detail-chrome {
     animation-duration: 1ms !important;

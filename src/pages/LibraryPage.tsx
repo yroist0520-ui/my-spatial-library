@@ -2,9 +2,9 @@ import { FolderPlus, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { AlbumShelf } from '../components/library/AlbumShelf'
 import { CategoryEditor } from '../components/library/CategoryEditor'
 import { CollectionDetail } from '../components/library/CollectionDetail'
-import { CollectibleCard } from '../components/library/CollectibleCard'
 import { PhotoEditor } from '../components/library/PhotoEditor'
 import { primaryButtonClass, secondaryButtonClass } from '../components/uiClasses'
 import { bookDescription, bookName, migratePhotoBook } from '../domain/photoMigration'
@@ -33,8 +33,6 @@ export function LibraryPage() {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [sortBy, setSortBy] = useState<SortBy>('uploaded')
-  const [draggingId, setDraggingId] = useState<string | null>(null)
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
@@ -59,24 +57,18 @@ export function LibraryPage() {
     setPhotoEditorOpen(true)
   }
 
-  /** 拖动藏品到另一本之上：交换两者在手动排序中的位置 */
-  function handleDropOn(targetId: string): void {
-    if (!draggingId || draggingId === targetId) {
-      setDraggingId(null)
-      setDropTargetId(null)
+  /** 拖动专辑调整陈列顺序：把某本藏品移动到目标位置 */
+  function handleMoveTo(bookId: string, targetIndex: number): void {
+    const ids = filteredBooks.map((book) => book.id)
+    const from = ids.indexOf(bookId)
+    if (from < 0 || targetIndex < 0 || targetIndex >= ids.length || from === targetIndex) {
       return
     }
-    const ids = filteredBooks.map((book) => book.id)
-    const from = ids.indexOf(draggingId)
-    const to = ids.indexOf(targetId)
-    if (from >= 0 && to >= 0) {
-      const next = [...ids]
-      next.splice(to, 0, next.splice(from, 1)[0])
-      reorderBooks(next)
-      setSortBy('manual')
-    }
-    setDraggingId(null)
-    setDropTargetId(null)
+    const next = [...ids]
+    next.splice(from, 1)
+    next.splice(targetIndex, 0, bookId)
+    reorderBooks(next)
+    setSortBy('manual')
   }
 
   useEffect(() => {
@@ -213,13 +205,13 @@ export function LibraryPage() {
   }
 
   return (
-    <section className="space-y-8">
+    <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="note-label">YOUR COLLECTION</p>
           <h2 className="mt-2 font-display text-4xl tracking-tight sm:text-5xl">藏书</h2>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-ink-muted">
-            {displayBooks.length} 件藏品，安静地陈列在你的书架上。
+          <p className="mt-2 max-w-xl text-sm leading-7 text-ink-muted">
+            {displayBooks.length} 张专辑，横向陈列在你的收藏墙上。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -328,8 +320,14 @@ export function LibraryPage() {
           </select>
         </div>
 
-        <p className="mt-4 text-[11px] text-ink-muted">
-          拖动藏品可调整陈列顺序 · 点击查看藏品详情
+        <p className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+          <span className="note-label">
+            {categoryFilter === 'all'
+              ? '全部'
+              : categories.find((item) => item.id === categoryFilter)?.name ?? '分类'}
+            · {filteredBooks.length} 张专辑
+          </span>
+          <span className="text-ink-muted/80">滑动浏览 · 长按可排序 · 点击查看详情</span>
         </p>
 
         {displayBooks.length === 0 ? (
@@ -370,28 +368,12 @@ export function LibraryPage() {
             />
           </div>
         ) : (
-          <div
+          <AlbumShelf
             key={`${categoryFilter}-${sortBy}-${search}`}
-            className="collectible-rail mt-8 grid grid-cols-2 gap-x-5 gap-y-10 pb-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-          >
-            {filteredBooks.map((book, index) => (
-              <CollectibleCard
-                key={book.id}
-                book={book}
-                index={index}
-                onOpen={openDetail}
-                dragging={draggingId === book.id}
-                dropTarget={dropTargetId === book.id && draggingId !== book.id}
-                onDragStart={setDraggingId}
-                onDragEnd={() => {
-                  setDraggingId(null)
-                  setDropTargetId(null)
-                }}
-                onDragOver={setDropTargetId}
-                onDrop={handleDropOn}
-              />
-            ))}
-          </div>
+            books={filteredBooks}
+            onOpen={openDetail}
+            onMoveTo={handleMoveTo}
+          />
         )}
       </div>
 
